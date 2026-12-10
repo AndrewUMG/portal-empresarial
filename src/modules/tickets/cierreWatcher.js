@@ -6,6 +6,7 @@ const calendarioService = require('../../core/calendario/calendarioService');
 const tickets = require('./repositories/ticketRepository');
 const catalogo = require('./repositories/catalogoRepository');
 const configRepository = require('./repositories/configRepository');
+const colaboracion = require('./repositories/colaboracionRepository');
 const ticketService = require('./services/ticketService');
 const avisos = require('./services/avisosService');
 const parametros = require('./parametros');
@@ -63,6 +64,27 @@ async function avisarPlazos(ahora = reglas.ahora()) {
   return enviados;
 }
 
+// Una solicitud de pase sin respuesta vence: el ticket sigue con quien la envió y coordinación se entera.
+async function vencerPases(ahora = reglas.ahora()) {
+  const [filas, equipo] = await Promise.all([colaboracion.pasesVencidos(ahora), catalogo.equipo()]);
+  const coordinan = equipo.filter(e => e.coordina).map(e => e.id);
+  let vencidos = 0;
+  for (const p of filas) {
+    const hecho = await db.transaccion(async (tx) => {
+      if (!(await colaboracion.resolverPase(tx, p.id, 'vencido', ahora))) return false;
+      await tickets.insertarEvento(tx, { ticketId: p.ticket_id, tipo: 'pase', texto: `${p.para} no respondió a tiempo: la solicitud venció.`, interno: true });
+      return true;
+    });
+    if (!hecho) continue;
+    vencidos += 1;
+    await avisos.cambio({
+      ticketId: p.ticket_id, tipo: 'ticket_pase_respuesta', nivel: 'alerta', destinatarios: [p.de_usuario_id, ...coordinan],
+      mensaje: `${p.para} no respondió: ${p.correlativo} sigue con quien lo ofreció.`
+    });
+  }
+  return vencidos;
+}
+
 // Un solo resumen por día hábil, a partir de las 8:00.
 async function resumenDiario(ahora = reglas.ahora()) {
   const [config, cfg] = await Promise.all([parametros.valores(), calendarioService.cargar()]);
@@ -86,6 +108,7 @@ async function revisar() {
     const n = await cerrarVencidos();
     if (n) console.log(`[CierreTickets] Cerrados por falta de respuesta: ${n}.`);
     await avisarPlazos();
+    await vencerPases();
     await resumenDiario();
   } catch (error) {
     console.error('[CierreTickets] No se pudo revisar:', error.message);
@@ -97,4 +120,4 @@ function iniciar() {
   setInterval(revisar, INTERVALO_MS);
 }
 
-module.exports = { iniciar, cerrarVencidos, avisarPlazos, resumenDiario };
+module.exports = { iniciar, cerrarVencidos, avisarPlazos, vencerPases, resumenDiario };

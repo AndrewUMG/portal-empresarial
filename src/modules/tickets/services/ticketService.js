@@ -6,6 +6,7 @@ const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
 const { aEntero, idObligatorio, idOpcional, validarTelefono } = require('../../../core/utils/validar');
 const catalogo = require('../repositories/catalogoRepository');
 const tickets = require('../repositories/ticketRepository');
+const colaboracion = require('../repositories/colaboracionRepository');
 const alcance = require('./alcanceService');
 const archivos = require('./archivoService');
 const avisos = require('./avisosService');
@@ -189,18 +190,22 @@ class TicketService {
   async cargar(usuario, id) {
     const ticket = await tickets.obtener(id);
     if (!ticket) throw noExiste();
-    const [persona, afectado, config] = await Promise.all([alcance.persona(usuario), tickets.esAfectado(id, usuario.id), parametros.valores()]);
+    const [persona, afectado, config, pase, apoyos] = await Promise.all([
+      alcance.persona(usuario), tickets.esAfectado(id, usuario.id), parametros.valores(), colaboracion.ultimoPase(id), colaboracion.apoyos(id)
+    ]);
     const reabrible = reglas.dentroDeReapertura(reglas.ahora(), ticket.cerrado_en, config.dias_reapertura);
-    const relacion = alcance.relacion(persona, usuario, ticket, { afectado, reabrible });
+    const relacion = alcance.relacion(persona, usuario, ticket, { afectado, reabrible, pase, apoyos });
     if (!relacion.ve) throw noExiste();
-    return { ticket, relacion, config };
+    return { ticket, relacion, config, pase, apoyos };
   }
 
   // La orden en PDF: la ve IT y quien reportó.
   async orden(usuario, id) {
     const { ticket, relacion } = await this.cargar(usuario, id);
     if (!reglas.permite('orden', relacion, ticket.estado)) throw noExiste();
-    const [causa, visitas] = await Promise.all([ticket.causa_id ? catalogo.textoDe(ticket.causa_id) : null, tickets.visitas(id)]);
+    const [causa, visitas, apoyos] = await Promise.all([
+      ticket.causa_id ? catalogo.textoDe(ticket.causa_id) : null, tickets.visitas(id), colaboracion.participaciones([id])
+    ]);
     const visita = visitas.filter(v => ['programada', 'hecha'].includes(v.situacion)).map(v => v.programada_para).sort().pop() || null;
     let firma = null;
     if (ticket.firma_url) {
@@ -208,11 +213,11 @@ class TicketService {
         throw new ErrorDeNegocio('No se pudo leer la firma guardada. Intenta de nuevo en unos minutos.', 503);
       }
     }
-    return { nombre: `${ticket.correlativo}.pdf`, pdf: await ordenPdf.generar({ ticket, causa, visita, firma }) };
+    return { nombre: `${ticket.correlativo}.pdf`, pdf: await ordenPdf.generar({ ticket, causa, visita, firma, apoyos }) };
   }
 
   async detalle(usuario, id) {
-    const { ticket, relacion, config } = await this.cargar(usuario, id);
+    const { ticket, relacion, config, pase, apoyos } = await this.cargar(usuario, id);
     const interno = relacion.equipo || relacion.coordina;
     const [eventos, lista, visitas, [vista], anteriores, equipo] = await Promise.all([
       tickets.eventos(id, interno),
@@ -220,7 +225,7 @@ class TicketService {
       tickets.visitas(id),
       this._conSemaforo([ticket], config),
       interno && ticket.solicitante_id ? tickets.listar({ solicitanteId: ticket.solicitante_id, exceptoId: id, limite: 5 }) : [],
-      relacion.coordina ? catalogo.equipo() : []
+      relacion.coordina || relacion.responsable ? catalogo.equipo() : []
     ]);
     const confirmarAntes = ticket.estado === ESTADO.RESUELTO
       ? reglas.venceConfirmacion(await calendarioService.cargar(), ticket.resuelto_en, config.dias_cierre_automatico) : null;
@@ -239,9 +244,24 @@ class TicketService {
       visitas,
       anteriores: anteriores.map(t => ({ id: t.id, correlativo: t.correlativo, asunto: t.asunto, estado: t.estado })),
       equipo,
+      // Quién responde y quién ayuda es cosa de IT.
+      apoyos: interno ? apoyos : [],
+      pase: interno && pase && this._paseVisible(pase, ticket, usuario, relacion) ? pase : null,
       // En una sede remota no hay visitas que programar.
       acciones: reglas.accionesPosibles(relacion, ticket.estado).filter(a => !(a === 'programar_visita' && ticket.atencion === 'remota'))
     };
+  }
+
+  // La pendiente la ve IT; la rechazada, solo quien la envió (o coordinación) mientras el ticket siga con esa persona.
+  _paseVisible(pase, ticket, usuario, relacion) {
+    if (pase.de_usuario_id !== ticket.tecnico_id || !EN_MANOS_DE_IT.includes(ticket.estado)) return false;
+    return pase.estado === 'pendiente' || (pase.estado === 'rechazado' && (pase.de_usuario_id === usuario.id || relacion.coordina));
+  }
+
+  async pases(usuario) {
+    const persona = await alcance.persona(usuario);
+    if (!persona.equipo && !persona.coordina) throw new ErrorDeNegocio('Las solicitudes de pase son del equipo IT.', 403);
+    return colaboracion.pasesPara(usuario.id);
   }
 
   async _conSemaforo(filas, config, ahora = reglas.ahora()) {
@@ -266,7 +286,7 @@ class TicketService {
       if (!persona.equipo && !persona.coordina) throw new ErrorDeNegocio('La bandeja es del equipo IT.', 403);
       const pestana = String(query.pestana || 'abiertos');
       if (pestana === 'sin_tomar') filtros.estados = [ESTADO.NUEVO];
-      else if (pestana === 'mios') { filtros.estados = EN_MANOS_DE_IT; filtros.tecnicoId = usuario.id; }
+      else if (pestana === 'mios') { filtros.estados = EN_MANOS_DE_IT; filtros.deTecnico = usuario.id; }
       else if (pestana === 'cerrados') filtros.estados = [ESTADO.RESUELTO, ESTADO.CERRADO, ESTADO.ANULADO];
       else filtros.estados = [ESTADO.NUEVO, ...EN_MANOS_DE_IT];
       if (query.sedeId === 'remotas') filtros.remotas = true;

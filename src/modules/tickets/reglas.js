@@ -15,6 +15,15 @@ const ACCIONES = Object.freeze({
   duplicado: { desde: [E.NUEVO], puede: r => r.equipo },
   // Quien reportó, solo mientras nadie lo trabaja; después, coordinación.
   anular: { desde: ABIERTOS, puede: (r, estado) => (r.solicitante && [E.POR_APROBAR, E.NUEVO].includes(estado)) || (r.coordina && estado !== E.POR_APROBAR) },
+  // Pasar a un compañero: sigue siendo de quien lo ofrece hasta que el otro acepte.
+  pasar: { desde: CON_TECNICO_ACTIVO, puede: r => r.responsable && !r.pasePendiente },
+  aceptar_pase: { desde: EN_MANOS_DE_IT, puede: r => r.recibePase },
+  rechazar_pase: { desde: EN_MANOS_DE_IT, puede: r => r.recibePase },
+  retirar_pase: { desde: EN_MANOS_DE_IT, puede: r => r.responsable && r.pasePendiente },
+  // El apoyo ayuda; resolver, pausar y cerrar siguen siendo del responsable.
+  sumar_apoyo: { desde: EN_MANOS_DE_IT, puede: r => r.responsable || r.coordina },
+  salir_apoyo: { desde: EN_MANOS_DE_IT, puede: r => r.apoyo },
+  registrar_trabajo: { desde: EN_MANOS_DE_IT, puede: r => r.apoyo },
   programar_visita: { desde: CON_TECNICO_ACTIVO, puede: r => r.responsable },
   visita_no_hecha: { desde: [E.VISITA], puede: r => r.responsable },
   otra_fecha: { desde: [E.VISITA], puede: r => r.solicitante },

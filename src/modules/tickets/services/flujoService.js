@@ -6,13 +6,14 @@ const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
 const { idObligatorio, idOpcional, validarTelefono } = require('../../../core/utils/validar');
 const catalogo = require('../repositories/catalogoRepository');
 const tickets = require('../repositories/ticketRepository');
+const colaboracion = require('../repositories/colaboracionRepository');
 const ticketService = require('./ticketService');
 const alcance = require('./alcanceService');
 const archivos = require('./archivoService');
 const avisos = require('./avisosService');
 const reglas = require('../reglas');
 const parametros = require('../parametros');
-const { PERMISO, ESTADO, PRIORIDADES, MODALIDADES, CALIFICACIONES } = require('../constantes');
+const { PERMISO, ESTADO, EN_MANOS_DE_IT, PRIORIDADES, MODALIDADES, CALIFICACIONES, MINUTOS_PASE, MINUTOS_TRABAJO } = require('../constantes');
 
 const { obligatorio, anydeskValido, noExiste, CLAVE } = ticketService;
 
@@ -22,24 +23,26 @@ const CAMBIO = 'El ticket cambió mientras lo veías. Actualiza la pantalla e in
 
 const opcional = (valor, max = 1000) => String(valor ?? '').trim().slice(0, max) || null;
 const fecha = (valor) => (/^\d{4}-\d{2}-\d{2}$/.test(String(valor)) && !Number.isNaN(Date.parse(valor)) ? valor : null);
+const duracion = (minutos) => (minutos < 60 ? `${minutos} minutos` : `${minutos / 60} ${minutos === 60 ? 'hora' : 'horas'}`);
 const corta = (fechaHora) => `${fechaHora.slice(8, 10)}/${fechaHora.slice(5, 7)} ${fechaHora.slice(11, 16)}`;
 
 class FlujoService {
   // Aplica un cambio: regla, escritura condicionada, historial y aviso. `preparar(ctx)` devuelve lo que cambia.
   async _aplicar(usuario, id, accion, preparar) {
-    const { ticket, relacion, config } = await ticketService.cargar(usuario, id);
+    const { ticket, relacion, config, pase, apoyos } = await ticketService.cargar(usuario, id);
     if (!reglas.permite(accion, relacion, ticket.estado)) throw new ErrorDeNegocio(NO_PUEDES, 409);
     const cfg = await calendarioService.cargar();
-    const plan = await preparar({ ticket, relacion, config, cfg, ahora: reglas.ahora() });
+    const plan = await preparar({ ticket, relacion, config, pase, apoyos, cfg, ahora: reglas.ahora() });
     await db.transaccion(async (tx) => {
       const hechas = await tickets.actualizarSi(tx, id, { estado: ticket.estado, tecnicoId: ticket.tecnico_id }, plan.campos || {});
       if (!hechas) throw new ErrorDeNegocio(CAMBIO, 409);
       if (plan.antes) await plan.antes(tx);
+      await this._soltarColaboracion(tx, ticket, plan.campos || {});
       for (const evento of plan.eventos || []) await tickets.insertarEvento(tx, { ticketId: id, usuarioId: usuario.id, ...evento });
     });
-    if (plan.aviso) {
+    for (const aviso of [plan.aviso, ...(plan.avisos || [])].filter(Boolean)) {
       await avisos.cambio({
-        ticketId: id, actorId: usuario.id, ...plan.aviso,
+        ticketId: id, actorId: usuario.id, ...aviso,
         involucrados: [usuario.id, ticket.solicitante_id, ticket.tecnico_id, plan.campos && plan.campos.tecnico_id]
       });
     }
@@ -50,6 +53,116 @@ class FlujoService {
       if (error.status === 404) return { ticket: { id }, acciones: [] };
       throw error;
     }
+  }
+
+  // Si el ticket cambia de manos o deja de estar con IT, la solicitud pendiente ya no aplica.
+  async _soltarColaboracion(tx, ticket, campos) {
+    const cambiaTecnico = 'tecnico_id' in campos && campos.tecnico_id !== ticket.tecnico_id;
+    const sale = campos.estado && !EN_MANOS_DE_IT.includes(campos.estado);
+    const ahora = reglas.ahora();
+    if (cambiaTecnico || sale) await colaboracion.anularPendientes(tx, ticket.id, ahora);
+    // Quien pasa a responder deja de ser apoyo; un ticket que vuelve a la bandeja se queda sin apoyos.
+    if (cambiaTecnico) await colaboracion.terminarApoyos(tx, ticket.id, ahora, campos.tecnico_id);
+  }
+
+  // Un compañero del equipo que hoy puede recibir trabajo.
+  async _companero(idCrudo, ticket) {
+    const id = idObligatorio(idCrudo, 'Compañero');
+    const destino = (await catalogo.equipo()).find(t => t.id === id);
+    if (!destino) throw new ErrorDeNegocio('Esa persona no está en el equipo IT.', 400);
+    if (destino.id === ticket.tecnico_id) throw new ErrorDeNegocio('Esa persona ya responde por este ticket.', 400);
+    if (Number(destino.ausente)) throw new ErrorDeNegocio(`${destino.nombre} está ausente. Elige a otra persona.`, 400);
+    return destino;
+  }
+
+  pasar(usuario, id, datos) {
+    return this._aplicar(usuario, id, 'pasar', async ({ ticket, cfg, ahora }) => {
+      const destino = await this._companero(datos.tecnicoId, ticket);
+      const motivo = obligatorio(datos.motivo, 500, 'Escribe por qué lo pasas.');
+      const venceEn = reglas.sumarMinutos(cfg, ahora, MINUTOS_PASE);
+      return {
+        antes: async (tx) => {
+          if (await colaboracion.hayPendiente(tx, ticket.id)) throw new ErrorDeNegocio(CAMBIO, 409);
+          await colaboracion.insertarPase(tx, { ticketId: ticket.id, de: usuario.id, para: destino.id, motivo, venceEn });
+        },
+        eventos: [{ tipo: 'pase', texto: `Pidió pasar el ticket a ${destino.nombre}: ${motivo}`, interno: true }],
+        aviso: { tipo: 'ticket_pase', destinatarios: [destino.id], mensaje: `${usuario.nombre} te quiere pasar ${ticket.correlativo}: «${ticket.asunto}».` }
+      };
+    });
+  }
+
+  aceptarPase(usuario, id) {
+    return this._aplicar(usuario, id, 'aceptar_pase', async ({ ticket, pase, ahora }) => ({
+      campos: { tecnico_id: usuario.id },
+      antes: async (tx) => {
+        if (!(await colaboracion.resolverPase(tx, pase.id, 'aceptado', ahora))) throw new ErrorDeNegocio(CAMBIO, 409);
+        await tickets.pasarVisita(tx, ticket.id, usuario.id);
+      },
+      eventos: [{ tipo: 'asignacion', texto: `Aceptó el ticket que le pasó ${pase.de}.` }],
+      aviso: { tipo: 'ticket_pase_respuesta', destinatarios: [pase.de_usuario_id], mensaje: `${usuario.nombre} aceptó ${ticket.correlativo}.` },
+      avisos: [{ tipo: 'ticket_tomado', destinatarios: await this._seguidores(ticket), mensaje: `${usuario.nombre} ahora atiende tu ticket ${ticket.correlativo}.` }]
+    }));
+  }
+
+  rechazarPase(usuario, id, datos) {
+    return this._aplicar(usuario, id, 'rechazar_pase', async ({ ticket, pase, ahora }) => {
+      const motivo = obligatorio(datos.motivo, 500, 'Escribe por qué no puedes recibirlo.');
+      return {
+        antes: async (tx) => {
+          if (!(await colaboracion.resolverPase(tx, pase.id, 'rechazado', ahora, motivo))) throw new ErrorDeNegocio(CAMBIO, 409);
+        },
+        eventos: [{ tipo: 'pase', texto: `No puede recibir el ticket: ${motivo}`, interno: true }],
+        aviso: { tipo: 'ticket_pase_respuesta', nivel: 'alerta', destinatarios: [pase.de_usuario_id], mensaje: `${usuario.nombre} no puede recibir ${ticket.correlativo}: ${motivo}` }
+      };
+    });
+  }
+
+  retirarPase(usuario, id) {
+    return this._aplicar(usuario, id, 'retirar_pase', async ({ ticket, pase, ahora }) => ({
+      antes: async (tx) => {
+        if (!(await colaboracion.resolverPase(tx, pase.id, 'retirado', ahora))) throw new ErrorDeNegocio(CAMBIO, 409);
+      },
+      eventos: [{ tipo: 'pase', texto: `Retiró la solicitud enviada a ${pase.para}.`, interno: true }],
+      aviso: { tipo: 'ticket_pase_respuesta', destinatarios: [pase.para_usuario_id], mensaje: `${usuario.nombre} retiró la solicitud de ${ticket.correlativo}.` }
+    }));
+  }
+
+  sumarApoyo(usuario, id, datos) {
+    return this._aplicar(usuario, id, 'sumar_apoyo', async ({ ticket }) => {
+      const destino = await this._companero(datos.tecnicoId, ticket);
+      const nota = opcional(datos.nota, 500);
+      return {
+        antes: async (tx) => {
+          if (await colaboracion.estaApoyando(tx, ticket.id, destino.id)) throw new ErrorDeNegocio('Esa persona ya está apoyando.', 400);
+          await colaboracion.insertarApoyo(tx, ticket.id, destino.id, usuario.id);
+        },
+        eventos: [{ tipo: 'apoyo', texto: `Sumó a ${destino.nombre} como apoyo.${nota ? ` ${nota}` : ''}`, interno: true }],
+        aviso: { tipo: 'ticket_apoyo', destinatarios: [destino.id], mensaje: `Te sumaron como apoyo en ${ticket.correlativo}: «${ticket.asunto}».` }
+      };
+    });
+  }
+
+  salirApoyo(usuario, id, datos) {
+    return this._aplicar(usuario, id, 'salir_apoyo', async ({ ticket, ahora }) => {
+      const motivo = obligatorio(datos.motivo, 500, 'Escribe por qué sales del apoyo.');
+      return {
+        antes: tx => colaboracion.terminarApoyos(tx, ticket.id, ahora, usuario.id, motivo),
+        eventos: [{ tipo: 'apoyo', texto: `Salió del apoyo: ${motivo}`, interno: true }],
+        aviso: { tipo: 'ticket_apoyo', destinatarios: [ticket.tecnico_id], mensaje: `${usuario.nombre} salió del apoyo en ${ticket.correlativo}: ${motivo}` }
+      };
+    });
+  }
+
+  registrarTrabajo(usuario, id, datos) {
+    return this._aplicar(usuario, id, 'registrar_trabajo', async ({ ticket }) => {
+      const hecho = obligatorio(datos.texto, 1000, 'Escribe qué hiciste.');
+      const minutos = Number(datos.minutos);
+      if (!MINUTOS_TRABAJO.includes(minutos)) throw new ErrorDeNegocio('Elige cuánto tiempo le dedicaste.', 400);
+      return {
+        eventos: [{ tipo: 'trabajo', texto: `${hecho} · ${duracion(minutos)}`, datos: { minutos }, interno: true }],
+        aviso: { tipo: 'ticket_apoyo', destinatarios: [ticket.tecnico_id], mensaje: `${usuario.nombre} registró trabajo en ${ticket.correlativo}.` }
+      };
+    });
   }
 
   // Quien reportó y quienes pulsaron «A mí también».

@@ -81,6 +81,11 @@ class TicketRepository {
     if (f.prioridad) { donde.push('t.prioridad = ?'); params.push(f.prioridad); }
     if (f.sinTecnico) donde.push('t.tecnico_id IS NULL');
     if (f.tecnicoId) { donde.push('t.tecnico_id = ?'); params.push(f.tecnicoId); }
+    // «Míos»: los que respondo y en los que apoyo.
+    if (f.deTecnico) {
+      donde.push('(t.tecnico_id = ? OR EXISTS (SELECT 1 FROM ticket_apoyos ap WHERE ap.ticket_id = t.id AND ap.usuario_id = ? AND ap.hasta IS NULL))');
+      params.push(f.deTecnico, f.deTecnico);
+    }
     if (f.solicitanteId) { donde.push('t.solicitante_id = ?'); params.push(f.solicitanteId); }
     if (f.exceptoId) { donde.push('t.id <> ?'); params.push(f.exceptoId); }
     if (f.q) {
@@ -186,7 +191,10 @@ class TicketRepository {
   agenda({ desde, hasta, tecnicoId, sedeId }) {
     const donde = ['v.programada_para >= ?', 'v.programada_para < DATE_ADD(?, INTERVAL 1 DAY)', "v.situacion <> 'cancelada'"];
     const params = [desde, hasta];
-    if (tecnicoId) { donde.push('v.tecnico_id = ?'); params.push(tecnicoId); }
+    if (tecnicoId) {
+      donde.push('(v.tecnico_id = ? OR EXISTS (SELECT 1 FROM ticket_apoyos ap WHERE ap.ticket_id = t.id AND ap.usuario_id = ? AND ap.hasta IS NULL))');
+      params.push(tecnicoId, tecnicoId);
+    }
     if (sedeId) { donde.push('t.sede_id = ?'); params.push(sedeId); }
     return db.query(
       `SELECT v.id, v.programada_para, v.situacion, v.tecnico_id, u.nombre AS tecnico, t.id AS ticket_id, t.correlativo, t.asunto,

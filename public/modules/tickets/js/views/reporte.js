@@ -54,14 +54,14 @@ function barras(titulo, lista) {
 
 function porTecnico(tecnicos) {
   if (!tecnicos.length) return h('section', { class: 'tkt-card' }, h('h2', { text: 'Por técnico' }), h('p', { class: 'tkt-tenue', text: 'Nadie ha tomado tickets de este periodo.' }));
-  const columnas = [['Técnico', t => t.nombre], ['Tomados', t => t.tomados], ['Resueltos', t => t.resueltos], ['A tiempo', t => pct(t.a_tiempo)], ['Promedio', t => duracion(t.min_promedio)], ['Visitas', t => t.visitas], ['Calificación buena', t => pct(t.buena)]];
+  const columnas = [['Técnico', t => t.nombre], ['Tomados', t => t.tomados], ['Resueltos', t => t.resueltos], ['A tiempo', t => pct(t.a_tiempo)], ['Promedio', t => duracion(t.min_promedio)], ['Visitas', t => t.visitas], ['Apoyos', t => t.apoyos], ['Calificación buena', t => pct(t.buena)]];
   return [
     h('div', { class: 'tkt-tabla-contenedor', role: 'region', 'aria-label': 'Por técnico', tabindex: '0' }, h('table', { class: 'tkt-tabla' },
       h('thead', {}, h('tr', {}, columnas.map(c => h('th', { scope: 'col', text: c[0] })))),
       h('tbody', {}, tecnicos.map(t => h('tr', {}, columnas.map(c => h('td', {}, String(c[1](t))))))))),
     h('ul', { class: 'tkt-tarjetas', 'aria-label': 'Por técnico' }, tecnicos.map(t => h('li', { class: 'tkt-tarjeta' },
       doble(t.nombre, `${t.tomados} tomados · ${t.resueltos} resueltos · ${pct(t.a_tiempo)} a tiempo`),
-      h('span', { class: 'tkt-tenue', text: `Promedio ${duracion(t.min_promedio)} · ${t.visitas} visitas · ${pct(t.buena)} buena` }))))
+      h('span', { class: 'tkt-tenue', text: `Promedio ${duracion(t.min_promedio)} · ${t.visitas} visitas · ${t.apoyos} apoyos · ${pct(t.buena)} buena` }))))
   ];
 }
 

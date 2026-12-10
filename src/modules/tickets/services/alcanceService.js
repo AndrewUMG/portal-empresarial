@@ -19,7 +19,7 @@ class AlcanceService {
     };
   }
 
-  relacion(persona, usuario, ticket, { afectado = false, reabrible = false } = {}) {
+  relacion(persona, usuario, ticket, { afectado = false, reabrible = false, pase = null, apoyos = [] } = {}) {
     const solicitante = ticket.solicitante_id === usuario.id;
     const participa = solicitante || ticket.creado_por === usuario.id || persona.equipo || persona.coordina
       || (persona.aprueba && Boolean(ticket.requiere_aprobacion));
@@ -29,6 +29,9 @@ class AlcanceService {
       afectado,
       reabrible,
       responsable: persona.equipo && ticket.tecnico_id === usuario.id,
+      pasePendiente: Boolean(pase && pase.estado === 'pendiente'),
+      recibePase: persona.equipo && Boolean(pase && pase.estado === 'pendiente' && pase.para_usuario_id === usuario.id && pase.de_usuario_id === ticket.tecnico_id),
+      apoyo: persona.equipo && apoyos.some(a => a.id === usuario.id),
       ve: participa || afectado,
       // Solo pulsó «A mí también»: sigue el avance sin ver los datos ni la conversación de quien reportó.
       soloSigue: afectado && !participa

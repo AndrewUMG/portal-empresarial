@@ -145,7 +145,7 @@ class ReporteArchivoService {
     const detalle = incluir('tecnicos') || incluir('vencidos') || incluir('lista', false);
     if (detalle && (incluir('cifras') || incluir('graficas'))) hoja('Detalle');
     if (incluir('tecnicos')) {
-      tabla('Por técnico', [['Técnico', 175, t => t.nombre], ['Tomados', 62, t => t.tomados], ['Resueltos', 65, t => t.resueltos], ['A tiempo', 62, t => pct(t.a_tiempo)], ['Promedio', 80, t => duracion(t.min_promedio)], ['Visitas', 79, t => t.visitas]], r.tecnicos, 'Nadie tomó tickets en este periodo.');
+      tabla('Por técnico', [['Técnico', 175, t => t.nombre], ['Tomados', 62, t => t.tomados], ['Resueltos', 62, t => t.resueltos], ['A tiempo', 58, t => pct(t.a_tiempo)], ['Promedio', 70, t => duracion(t.min_promedio)], ['Visitas', 50, t => t.visitas], ['Apoyos', 46, t => t.apoyos]], r.tecnicos, 'Nadie tomó tickets en este periodo.');
     }
     if (incluir('vencidos')) {
       tabla('Fuera de plazo', [['Ticket', 82, t => t.correlativo], ['Asunto', 185, t => t.asunto], ['Sede', 100, t => t.sede], ['Técnico', 100, t => t.tecnico || 'Sin técnico'], ['Atraso', 56, t => atraso(t.atraso)]], r.vencidos, 'Ningún ticket fuera de plazo.');

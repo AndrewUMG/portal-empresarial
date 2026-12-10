@@ -11,7 +11,7 @@ const { requirePermission } = require('../../src/core/permissions/permissionMidd
 const calendario = require('../../src/core/calendario/calendarioLaboral');
 const rutas = require('../../src/modules/tickets/routes');
 const reglas = require('../../src/modules/tickets/reglas');
-const { cerrarVencidos } = require('../../src/modules/tickets/cierreWatcher');
+const { cerrarVencidos, vencerPases } = require('../../src/modules/tickets/cierreWatcher');
 
 let buenas = 0;
 let malas = 0;
@@ -547,6 +547,100 @@ async function verificar() {
   prueba('No deja como único coordinador a quien no puede atender', r.status === 409, como_json(r));
   r = await coord('DELETE', `/config/equipo/${O}`);
   prueba('…y a esa persona sí se puede quitar', r.status === 200, como_json(r));
+
+  console.log('\nPasar a un compañero y apoyo');
+  r = await rep('POST', '', reporte({ asunto: 'Para pasar' }));
+  const PS = r.datos.ticket.id;
+  await t1('POST', `/${PS}/tomar`);
+  r = await t1('GET', `/${PS}`);
+  prueba('El responsable ve «pasar», «sumar apoyo» y la carga del equipo', r.datos.acciones.includes('pasar') && r.datos.acciones.includes('sumar_apoyo') && r.datos.equipo.length >= 2, como_json(r));
+  r = await t2('POST', `/${PS}/pasar`, { tecnicoId: T1, motivo: 'x' });
+  prueba('Quien no responde por el ticket no puede pasarlo', r.status === 409, como_json(r));
+  r = await t1('POST', `/${PS}/pasar`, { tecnicoId: T1, motivo: 'x' });
+  prueba('No se lo puede pasar a sí mismo', r.status === 400, como_json(r));
+  r = await t1('POST', `/${PS}/pasar`, { tecnicoId: TS, motivo: 'x' });
+  prueba('…ni a quien no está en el equipo', r.status === 400, como_json(r));
+  r = await t1('POST', `/${PS}/pasar`, { tecnicoId: T2 });
+  prueba('El motivo es obligatorio', r.status === 400, como_json(r));
+  await db.query('INSERT INTO ticket_ausencias (usuario_id, desde, hasta) VALUES (?, CURRENT_DATE, CURRENT_DATE)', [T2], 'tp:ausente');
+  r = await t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'x' });
+  prueba('No se pasa a quien está ausente', r.status === 400 && /ausente/.test(r.datos.error), como_json(r));
+  await db.query('DELETE FROM ticket_ausencias WHERE usuario_id = ?', [T2], 'tp:presente');
+
+  r = await t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'Tengo dos visitas' });
+  prueba('Envía la solicitud: el ticket sigue siendo suyo', r.status === 200 && r.datos.ticket.tecnico_id === T1 && r.datos.pase.estado === 'pendiente' && r.datos.pase.para_usuario_id === T2 && !r.datos.acciones.includes('pasar') && r.datos.acciones.includes('retirar_pase'), como_json(r));
+  r = await rep('GET', `/${PS}`);
+  prueba('Quien reporta no ve la solicitud ni su motivo', r.datos.pase === null && !r.datos.eventos.some(e => /dos visitas/.test(e.texto)), como_json(r));
+  r = await t2('GET', '/pases');
+  prueba('A quien la recibe le aparece en «Te quieren pasar»', r.status === 200 && r.datos.some(x => x.ticket_id === PS), como_json(r));
+  r = await t1('GET', '/pases');
+  prueba('…y a quien la envió no', r.datos.every(x => x.ticket_id !== PS), como_json(r));
+  r = await t2('POST', `/${PS}/rechazar-pase`, {});
+  prueba('Rechazar exige motivo', r.status === 400, como_json(r));
+  r = await t2('POST', `/${PS}/rechazar-pase`, { motivo: 'Estoy en visita' });
+  prueba('Rechaza con motivo: sigue con quien lo ofreció', r.status === 200 && r.datos.ticket.tecnico_id === T1, como_json(r));
+  r = await t1('GET', `/${PS}`);
+  prueba('…que ve el motivo y puede pasarlo a otra persona', r.datos.pase.estado === 'rechazado' && r.datos.pase.respuesta === 'Estoy en visita' && r.datos.acciones.includes('pasar'), como_json(r));
+
+  const doble = await Promise.all([t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'uno' }), t1('POST', `/${PS}/pasar`, { tecnicoId: J0, motivo: 'dos' })]);
+  const [{ pendientes }] = await db.query("SELECT COUNT(*) AS pendientes FROM ticket_pases WHERE ticket_id = ? AND estado = 'pendiente'", [PS], 'tp:pend');
+  prueba('Dos solicitudes a la vez: solo queda una', Number(pendientes) === 1 && doble.filter(x => x.status === 200).length === 1, doble.map(como_json).join(' | '));
+  await t1('POST', `/${PS}/retirar-pase`);
+  r = await t2('POST', `/${PS}/aceptar-pase`);
+  prueba('Una solicitud retirada ya no se puede aceptar', r.status === 409, como_json(r));
+
+  await t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'vence' });
+  prueba('Antes de 4 horas hábiles no vence', await vencerPases() === 0);
+  const vencidas = await vencerPases('2099-01-01 08:00:00');
+  r = await t2('POST', `/${PS}/aceptar-pase`);
+  prueba('Sin respuesta vence y el ticket no cambia de manos', vencidas >= 1 && r.status === 409 && (await t1('GET', `/${PS}`)).datos.ticket.tecnico_id === T1, `${vencidas} ${como_json(r)}`);
+
+  await t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'se anula' });
+  await coord('POST', `/${PS}/asignar`, { tecnicoId: J0 });
+  r = await t2('POST', `/${PS}/aceptar-pase`);
+  prueba('Si coordinación reasigna, la solicitud pendiente se anula', r.status === 409, como_json(r));
+  await coord('POST', `/${PS}/asignar`, { tecnicoId: T1 });
+
+  await t1('POST', `/${PS}/pasar`, { tecnicoId: T2, motivo: 'ahora sí' });
+  r = await t2('POST', `/${PS}/aceptar-pase`);
+  prueba('Aceptar: pasa a ser el responsable', r.status === 200 && r.datos.ticket.tecnico_id === T2, como_json(r));
+
+  r = await t1('POST', `/${PS}/apoyo`, { tecnicoId: J0 });
+  prueba('Quien ya no responde no puede sumar apoyo', r.status === 409, como_json(r));
+  r = await t2('POST', `/${PS}/apoyo`, { tecnicoId: T1, nota: 'Ayúdame con el cableado' });
+  prueba('El responsable suma apoyo', r.status === 200 && r.datos.apoyos.some(a => a.id === T1) && r.datos.ticket.tecnico_id === T2, como_json(r));
+  r = await t2('POST', `/${PS}/apoyo`, { tecnicoId: T1 });
+  prueba('No se suma dos veces', r.status === 400, como_json(r));
+  r = await t1('GET', `/${PS}`);
+  prueba('El apoyo registra y sale, pero no resuelve ni pausa ni cierra', r.datos.acciones.includes('registrar_trabajo') && r.datos.acciones.includes('salir_apoyo') && !['resolver', 'espera', 'devolver', 'pasar', 'firmar'].some(a => r.datos.acciones.includes(a)), r.datos.acciones.join());
+  r = await t1('GET', '?vista=bandeja&pestana=mios');
+  prueba('El ticket aparece en «Míos» de quien apoya', r.datos.some(x => x.id === PS), como_json(r));
+  await t2('POST', `/${PS}/visita`, { fecha: lunes, hora: '10:00' });
+  r = await t1('GET', `/agenda?desde=${lunes}&hasta=${lunes}&tecnicoId=${T1}`);
+  prueba('…y la visita en su agenda', r.datos.some(v => v.ticket_id === PS), como_json(r));
+  r = await t1('POST', `/${PS}/trabajo`, { texto: 'Cambié el cable', minutos: 7 });
+  prueba('El tiempo debe ser uno de la lista', r.status === 400, como_json(r));
+  r = await t1('POST', `/${PS}/trabajo`, { texto: 'Cambié el cable', minutos: 30 });
+  prueba('Registra su trabajo como nota interna con el tiempo', r.status === 200 && r.datos.eventos.some(e => e.tipo === 'trabajo' && e.interno && e.texto === 'Cambié el cable · 30 minutos'), como_json(r));
+  r = await rep('GET', `/${PS}`);
+  prueba('Quien reporta no ve apoyos ni su trabajo', r.datos.apoyos.length === 0 && !r.datos.eventos.some(e => ['apoyo', 'trabajo'].includes(e.tipo)), como_json(r));
+  r = await t1('POST', `/${PS}/salir-apoyo`, {});
+  prueba('Salir del apoyo exige motivo', r.status === 400, como_json(r));
+  r = await t1('POST', `/${PS}/salir-apoyo`, { motivo: 'Tengo otra urgencia' });
+  prueba('Sale del apoyo', r.status === 200 && r.datos.apoyos.length === 0, como_json(r));
+  await t2('POST', `/${PS}/apoyo`, { tecnicoId: T1 });
+  r = await jefe('GET', '/reporte?periodo=mes');
+  prueba('El reporte cuenta las participaciones como apoyo', r.status === 200 && r.datos.tecnicos.some(x => x.id === T1 && x.apoyos >= 1), como_json(r));
+  r = await t2('GET', `/${PS}/orden`);
+  prueba('La orden de soporte se genera con apoyo', r.status === 200, r.status);
+  r = await t2('POST', `/${PS}/devolver`, { motivo: 'No me corresponde' });
+  const [{ activos }] = await db.query('SELECT COUNT(*) AS activos FROM ticket_apoyos WHERE ticket_id = ? AND hasta IS NULL', [PS], 'tp:activos');
+  prueba('Al volver a la bandeja se queda sin apoyos', Number(activos) === 0, como_json(r));
+  for (const [ruta, cuerpo] of [['pasar', { tecnicoId: T1, motivo: 'x' }], ['aceptar-pase', {}], ['rechazar-pase', { motivo: 'x' }], ['retirar-pase', {}], ['apoyo', { tecnicoId: T1 }], ['salir-apoyo', { motivo: 'x' }], ['trabajo', { texto: 'x', minutos: 30 }]]) {
+    const s = await sinEquipo('POST', `/${PS}/${ruta}`, cuerpo);
+    const q = await rep('POST', `/${PS}/${ruta}`, cuerpo);
+    prueba(`/${ruta}: ni quien reporta ni un rol técnico fuera del equipo`, s.status === 404 && q.status === 409, `${s.status} ${q.status}`);
+  }
 
   console.log('\nCorrelativos');
   const codigos = (await db.query('SELECT correlativo FROM tickets WHERE creado_por IN (?) ORDER BY id', [ids], 'tp:codigos')).map(c => c.correlativo);

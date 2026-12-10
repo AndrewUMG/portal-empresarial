@@ -6,6 +6,7 @@ const { idObligatorio, idOpcional } = require('../../../core/utils/validar');
 const catalogo = require('../repositories/catalogoRepository');
 const equipo = require('../repositories/equipoRepository');
 const tickets = require('../repositories/ticketRepository');
+const colaboracion = require('../repositories/colaboracionRepository');
 const alcance = require('./alcanceService');
 const avisos = require('./avisosService');
 const reglas = require('../reglas');
@@ -79,6 +80,8 @@ class EquipoService {
       for (const t of abiertos) {
         if (!(await tickets.actualizarSi(tx, t.id, { estado: t.estado, tecnicoId: usuarioId }, { tecnico_id: reasignarA }))) continue;
         await tickets.pasarVisita(tx, t.id, reasignarA);
+        await colaboracion.anularPendientes(tx, t.id, reglas.ahora());
+        await colaboracion.terminarApoyos(tx, t.id, reglas.ahora(), reasignarA);
         await tickets.insertarEvento(tx, { ticketId: t.id, usuarioId: usuario.id, tipo: 'asignacion', texto: `Asignó el ticket a ${destino.nombre}.` });
         movidos.push(t);
       }

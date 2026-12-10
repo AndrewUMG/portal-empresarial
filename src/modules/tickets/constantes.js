@@ -24,4 +24,9 @@ const CANALES = ['portal', 'llamada', 'mensaje', 'en_persona'];
 const MODALIDADES = ['remoto', 'presencial', 'telefono'];
 const CALIFICACIONES = ['buena', 'regular', 'mala'];
 
-module.exports = { PERMISO, ESTADO, NOMBRE_ESTADO, EN_MANOS_DE_IT, ABIERTOS, IMPACTOS, PRIORIDADES, CANALES, MODALIDADES, CALIFICACIONES };
+// Horas laborales que tiene un compañero para aceptar o rechazar un ticket que le pasan.
+const MINUTOS_PASE = 4 * 60;
+// Tiempos que se pueden registrar como apoyo.
+const MINUTOS_TRABAJO = [15, 30, 60, 120, 240];
+
+module.exports = { MINUTOS_PASE, MINUTOS_TRABAJO, PERMISO, ESTADO, NOMBRE_ESTADO, EN_MANOS_DE_IT, ABIERTOS, IMPACTOS, PRIORIDADES, CANALES, MODALIDADES, CALIFICACIONES };

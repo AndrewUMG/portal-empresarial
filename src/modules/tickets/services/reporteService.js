@@ -5,6 +5,7 @@ const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
 const { idOpcional } = require('../../../core/utils/validar');
 const calendarioService = require('../../../core/calendario/calendarioService');
 const catalogo = require('../repositories/catalogoRepository');
+const colaboracion = require('../repositories/colaboracionRepository');
 const reporte = require('../repositories/reporteRepository');
 const alcance = require('./alcanceService');
 const reglas = require('../reglas');
@@ -62,7 +63,9 @@ class ReporteService {
     const todas = await reporte.tickets(filtros, MAX_FILAS + 1);
     const filas = todas.slice(0, MAX_FILAS);
     const ids = filas.map(t => t.id);
-    const [cfg, eventos, visitas, sedes] = await Promise.all([calendarioService.cargar(), reporte.pausas(ids), reporte.visitasHechas(ids), catalogo.sedes()]);
+    const [cfg, eventos, visitas, sedes, apoyos] = await Promise.all([
+      calendarioService.cargar(), reporte.pausas(ids), reporte.visitasHechas(ids), catalogo.sedes(), colaboracion.participaciones(ids)
+    ]);
     const porTicket = new Map();
     for (const e of eventos) porTicket.set(e.ticket_id, [...(porTicket.get(e.ticket_id) || []), e]);
     const ahora = reglas.ahora();
@@ -82,7 +85,10 @@ class ReporteService {
     const medidos = resueltos.filter(t => t.a_tiempo !== null);
     const remotas = sedes.filter(s => s.atencion === 'remota').length;
     const unaSede = filtros.sedeId && filtros.sedeId !== 'remotas';
-    const tecnicos = [...new Map(filas.filter(t => t.tecnico_id).map(t => [t.tecnico_id, t.tecnico])).entries()].map(([id, nombre]) => {
+    // Entra también quien solo apoyó; el apoyo se cuenta aparte y no cambia los promedios.
+    const filtrados = filtros.tecnicoId ? apoyos.filter(a => a.usuario_id === filtros.tecnicoId) : apoyos;
+    const personas = new Map([...filas.filter(t => t.tecnico_id).map(t => [t.tecnico_id, t.tecnico]), ...filtrados.map(a => [a.usuario_id, a.nombre])]);
+    const tecnicos = [...personas.entries()].map(([id, nombre]) => {
       const suyos = filas.filter(t => t.tecnico_id === id);
       const hechos = suyos.filter(t => t.resuelto);
       const conPlazo = hechos.filter(t => t.a_tiempo !== null);
@@ -92,6 +98,7 @@ class ReporteService {
         a_tiempo: porciento(conPlazo.filter(t => t.a_tiempo).length, conPlazo.length),
         min_promedio: promedio(hechos.filter(t => t.min_resolver !== null).map(t => t.min_resolver)),
         visitas: visitas.filter(v => v.tecnico_id === id).length,
+        apoyos: apoyos.filter(a => a.usuario_id === id).length,
         buena: porciento(calificados.filter(t => t.calificacion === 'buena').length, calificados.length)
       };
     }).sort((a, b) => b.tomados - a.tomados || a.nombre.localeCompare(b.nombre));

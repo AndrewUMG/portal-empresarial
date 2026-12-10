@@ -42,7 +42,7 @@ function partir(texto, medir, ancho, maxLineas) {
 }
 
 // `datos`: { ticket, causa, visita, firma (Buffer PNG o null) }
-async function generar({ ticket: t, causa, visita, firma }) {
+async function generar({ ticket: t, causa, visita, firma, apoyos = [] }) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Orden de soporte ${t.correlativo}`);
   const normal = await doc.embedFont(StandardFonts.Helvetica);
@@ -104,6 +104,7 @@ async function generar({ ticket: t, causa, visita, firma }) {
   tabla([
     ['Categoría', t.categoria, 'Prioridad', PRIORIDAD[t.prioridad] || ''],
     ['Técnico', t.tecnico || '', 'Atención', MODALIDAD[t.modalidad] || (t.atencion === 'remota' ? 'Remota' : 'Presencial')],
+    ...(apoyos.length ? [['Apoyo', apoyos.map(a => a.nombre).join(', ')]] : []),
     ['Asunto', t.asunto]
   ]);
   cuadro(t.descripcion, 44);
