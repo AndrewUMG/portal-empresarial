@@ -521,6 +521,7 @@
 
 .badge-activo { background: var(--color-success-bg); color: var(--color-success); }
 .badge-inactivo { background: var(--color-surface-muted); color: var(--color-text-secondary); }
+.badge-bloqueada { background: var(--color-danger-bg); color: var(--color-danger); }
 .badge-base { background: var(--color-primary-light); color: var(--color-primary); margin-left: 6px; }
 
 .tabla-secundaria {

@@ -4,7 +4,7 @@ import { escapeHtml } from '../utils/formato.js';
 import { ROL_ADMINISTRADOR, ROL_ASESOR } from '../config/roles.js';
 import { crearMenuCascada, crearFiltroTiendas, construirArbolRoles } from '../components/menuCascada.js';
 import { resolverTiendaIds, valorVigente } from '/js/filtroCascada.js';
-import { listarUsuariosRaw, listarTiendas, listarRolesRaw, toggleActivoUsuario as apiToggleActivoUsuario, listarDominiosCorreo } from '../api/adminApi.js';
+import { listarUsuariosRaw, listarTiendas, listarRolesRaw, toggleActivoUsuario as apiToggleActivoUsuario, desbloquearUsuario as apiDesbloquearUsuario, listarDominiosCorreo } from '../api/adminApi.js';
 import { renderDominiosCorreo } from './dominiosCorreo.js';
 import { abrirModalUsuario } from '../forms/usuarioForm.js';
 import { abrirModalSupervisionAsesor } from '../actions/supervisionAsesor.js';
@@ -106,7 +106,7 @@ export function renderFilasUsuarios() {
         <td data-label="Correo">${escapeHtml(u.email)}</td>
         <td data-label="Rol">${escapeHtml(u.rol_nombre)}${u.tienda_nombre ? `<div class="tabla-secundaria">${escapeHtml(u.tienda_nombre)}</div>` : ''}</td>
         <td data-label="Países">${u.paises_asignados ? escapeHtml(u.paises_asignados) : '-'}</td>
-        <td data-label="Estado"><span class="badge ${u.activo ? 'badge-activo' : 'badge-inactivo'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+        <td data-label="Estado">${insigniaEstado(u)}</td>
         <td data-label="Acciones" class="acciones-cell" data-usuario-id="${u.id}"></td>
       </tr>
     `).join('');
@@ -115,6 +115,15 @@ export function renderFilasUsuarios() {
       // disponible sobre él.
       if (Number(u.rol_id) === ROL_ADMINISTRADOR) return;
       const celda = tbody.querySelector(`[data-usuario-id="${u.id}"]`);
+      if (u.bloqueado && u.activo) {
+        const btnDesbloquear = document.createElement('button');
+        btnDesbloquear.type = 'button';
+        btnDesbloquear.className = 'btn btn--ghost btn--sm';
+        btnDesbloquear.textContent = 'Desbloquear';
+        btnDesbloquear.addEventListener('click', () => desbloquearCuenta(u, btnDesbloquear));
+        celda.appendChild(btnDesbloquear);
+      }
+
       const btnEditar = document.createElement('button');
       btnEditar.className = 'btn-icon';
       btnEditar.title = 'Editar';
@@ -139,6 +148,24 @@ export function renderFilasUsuarios() {
       btnToggle.addEventListener('click', () => toggleActivoUsuario(u));
       celda.appendChild(btnToggle);
     });
+  }
+}
+
+function insigniaEstado(u) {
+  if (!u.activo) return '<span class="badge badge-inactivo">Inactivo</span>';
+  if (u.bloqueado) return '<span class="badge badge-bloqueada">Bloqueada por intentos</span>';
+  return '<span class="badge badge-activo">Activo</span>';
+}
+
+async function desbloquearCuenta(u, boton) {
+  boton.disabled = true;
+  try {
+    await apiDesbloquearUsuario(u.id);
+    window.toast.success('Cuenta desbloqueada', `${u.nombre} ya puede entrar con su contraseña.`);
+    await cargarUsuarios();
+  } catch (error) {
+    boton.disabled = false;
+    window.toast.error('No se pudo desbloquear', error.message);
   }
 }
 

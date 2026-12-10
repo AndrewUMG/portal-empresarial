@@ -22,6 +22,7 @@ router.get('/usuarios/dominios', verAdmin, (req, res) => adminController.listarD
 router.put('/usuarios/dominios', gestionarUsuarios, (req, res) => adminController.guardarDominiosCorreo(req, res));
 router.post('/usuarios', gestionarUsuarios, (req, res) => adminController.crearUsuario(req, res));
 router.put('/usuarios/:id', gestionarUsuarios, (req, res) => adminController.actualizarUsuario(req, res));
+router.patch('/usuarios/:id/desbloquear', gestionarUsuarios, (req, res) => adminController.desbloquearUsuario(req, res));
 router.patch('/usuarios/:id/activo', gestionarUsuarios, (req, res) => adminController.establecerActivoUsuario(req, res));
 router.get('/usuarios/:id/tiendas-supervisadas', verAdmin, (req, res) => adminController.obtenerTiendasSupervisadas(req, res));
 
