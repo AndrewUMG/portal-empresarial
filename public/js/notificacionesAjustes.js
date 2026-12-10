@@ -3,7 +3,7 @@
 // Expone window.notificacionesAjustes = { hayCategorias(modulo), abrir(modulo) }.
 (() => {
   const API = '/api/notificaciones/push/preferencias';
-  const NOMBRES = { vales: 'Vales de Arte', viaticos: 'Viáticos', incidencias: 'Incidencias', proyectos: 'Proyectos', admin: 'Administración' };
+  const NOMBRES = { vales: 'Vales de Arte', viaticos: 'Viáticos', incidencias: 'Incidencias', proyectos: 'Proyectos', tickets: 'Tickets IT', admin: 'Administración' };
   const CANALES = [{ id: 'escritorio', largo: 'Escritorio', corto: 'PC' }, { id: 'movil', largo: 'Celular', corto: 'Celular' }];
   const GUARDADO = '✓ Los cambios se guardan automáticamente';
   const DISPOSITIVO = {

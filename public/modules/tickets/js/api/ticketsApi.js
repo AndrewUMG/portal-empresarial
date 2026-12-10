@@ -47,6 +47,7 @@ export const similares = (params) => pedir(`${BASE}/similares${consulta(params)}
 export const plazo = (params) => pedir(`${BASE}/plazo${consulta(params)}`);
 export const resumen = () => pedir(`${BASE}/resumen`);
 export const listar = (params) => pedir(`${BASE}${consulta(params)}`);
+export const pases = () => pedir(`${BASE}/pases`);
 export const detalle = (id) => pedir(`${BASE}/${id}`);
 export const crear = (formData) => pedir(BASE, { method: 'POST', body: formData });
 

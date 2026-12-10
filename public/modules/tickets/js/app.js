@@ -15,6 +15,7 @@ import { mostrarReporte } from './views/reporte.js';
 import { mostrarConfig } from './views/config.js';
 import { cargando, mostrarError, sinAcceso } from './views/estados.js';
 import { cerrarHojas } from './components/modal.js';
+import { ofrecerAlEntrar } from './views/avisosTelefono.js';
 
 const esIT = () => state.catalogo.persona.equipo || state.catalogo.persona.coordina;
 const inicio = () => (esIT() ? 'bandeja' : 'mis');
@@ -108,6 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   seguirAltoEncabezado();
   wireAccountMenu();
   wireSidebar();
+  $('#menu-avisos').addEventListener('click', () => window.notificacionesAjustes?.abrir('tickets'));
   $('#logout-btn').addEventListener('click', async () => {
     try { await api.logout(); } catch (error) { /* redirige de todas formas */ }
     window.location.href = '/login/';
@@ -124,4 +126,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('hashchange', () => { cerrarHojas(); abrir(); });
   await abrir();
   window.centroNotificaciones?.abrirPendiente();
+  if (esIT() || state.catalogo.persona.aprueba) ofrecerAlEntrar();
 });

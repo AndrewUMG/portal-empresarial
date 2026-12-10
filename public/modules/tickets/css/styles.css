@@ -855,3 +855,16 @@ button.tkt-kpi { display: flex; flex-direction: column; align-items: flex-start;
 }
 /* En el celular más angosto el texto del botón baja a dos líneas antes que salirse de la barra. */
 @media (max-width: 640px) { .tkt-acciones > .btn { flex-shrink: 1; min-width: 0; white-space: normal; line-height: 1.2; text-align: center; } }
+
+/* Pases, apoyo y avisos del teléfono */
+.tkt-aviso > span > strong, .tkt-aviso > span > small { display: block; }
+.tkt-aviso > span > small { font-size: var(--text-sm); margin-top: 2px; }
+.tkt-pasos { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
+.tkt-pregunta-avisos { max-width: 640px; margin: 0 auto 24px; display: grid; gap: 10px; }
+.tkt-opcion input:disabled + .tkt-opcion-cuerpo { opacity: .55; }
+.tkt-menu-avisos { display: none; border-width: 0; background-color: transparent; font-family: inherit; cursor: pointer; text-align: left; width: 100%; }
+@media (max-width: 640px) {
+  .tkt-menu-avisos { display: flex; }
+  .tkt-aviso--accion { flex-wrap: wrap; }
+  .tkt-aviso--accion > span { flex-basis: calc(100% - 32px); }
+}

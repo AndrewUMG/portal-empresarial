@@ -46,6 +46,9 @@ export async function mostrarDetalle(cont, id) {
         else mas.push({ texto: 'Reasignar', alElegir: () => hojas.asignar(t, datos.equipo, listo) });
       }
       si('devolver', mas, { texto: 'Devolver a la bandeja', alElegir: () => hojas.devolver(t, listo) });
+      si('salir_apoyo', principales, boton('Salir del apoyo', () => hojas.salirApoyo(t, listo), false));
+      si('registrar_trabajo', principales, boton('Registrar mi trabajo', () => hojas.registrarTrabajo(t, listo)));
+      si('pasar', principales, boton('Pasar ticket', () => hojas.pasar(t, datos.equipo, listo), false));
       if (puede.has('orden') && !['resuelto', 'cerrado'].includes(t.estado)) {
         const celular = window.matchMedia('(max-width: 640px)').matches;
         mas.push({ texto: celular ? 'Compartir orden' : 'Imprimir orden', alElegir: () => (celular ? compartirOrden(t) : abrirOrden(t)) });
@@ -84,8 +87,30 @@ export async function mostrarDetalle(cont, id) {
     return h('div', { class: 'tkt-acciones' }, mas.length ? menu('Más', mas) : null, visibles);
   }
 
+  // La solicitud de pase en curso (o la que acaban de rechazar).
+  function bannerPase(t, puede) {
+    const p = datos.pase;
+    if (!p) return null;
+    const caja = (tipo, nombreIcono, titulo, texto, ...extra) => h('div', { class: `tkt-aviso tkt-aviso--${tipo} tkt-aviso--accion` },
+      icono(nombreIcono), h('span', {}, h('strong', { text: titulo }), h('small', { text: texto })), extra);
+    if (p.estado === 'rechazado') {
+      return caja('atencion', 'close-circle-outline', `${p.para} no puede recibirlo`, `«${p.respuesta}». El ticket sigue con ${p.de_usuario_id === state.user.id ? 'tu nombre' : p.de}; se puede pasar a otra persona.`,
+        puede.has('pasar') ? boton('Pasar a otra persona', () => hojas.pasar(t, datos.equipo, listo), false) : null);
+    }
+    if (puede.has('aceptar_pase')) {
+      return caja('info', 'swap-horizontal-outline', `${p.de} te quiere pasar este ticket`, `Motivo: «${p.motivo}»`,
+        boton('Rechazar', () => hojas.rechazarPase(t, listo), false), boton('Aceptar', () => directa('aceptar-pase')));
+    }
+    const propia = p.de_usuario_id === state.user.id;
+    return caja('info', 'time-outline', `Esperando respuesta de ${p.para}`,
+      `${propia ? 'Sigue a tu cargo' : `Sigue a cargo de ${p.de}`} y el plazo corre. Si no responde antes del ${fechaHora(p.vence_en)}, la solicitud vence.`,
+      puede.has('retirar_pase') ? boton('Retirar solicitud', () => directa('retirar-pase'), false) : null);
+  }
+
   function banners(t, puede) {
     const lista = [];
+    const pase = bannerPase(t, puede);
+    if (pase) lista.push(pase);
     const mio = t.solicitante_id === state.user.id;
     const visita = datos.visitas.find(v => v.situacion === 'programada');
     if (t.estado === 'visita_programada' && visita) {
@@ -196,10 +221,13 @@ export async function mostrarDetalle(cont, id) {
           t.anydesk ? copiar : (puede.has('comentar') && t.solicitante_id ? boton('Pedir AnyDesk', () => { borrador.texto = '¿Me compartes tu número de AnyDesk?'; borrador.interno = false; dibujar(); cont.querySelector('.tkt-redactar-texto')?.focus(); }, false) : null),
           !['cerrado', 'anulado'].includes(t.estado) ? boton('Corregir', () => hojas.contacto(t, false, listo), false) : null)),
       bloque('Atención',
-        h('p', { text: `Técnico: ${t.tecnico || 'sin asignar'}` }),
+        h('p', { text: `Responsable: ${t.tecnico || 'sin asignar'}` }),
         t.vence_resolver && !['resuelto', 'cerrado', 'anulado'].includes(t.estado) ? h('p', { class: 'tkt-tenue', text: hojas.plazoTexto(t) }) : null,
         t.calificacion ? h('p', { class: 'tkt-tenue', text: `Calificación: ${t.calificacion}` }) : null,
         selector),
+      datos.apoyos.length || puede.has('sumar_apoyo') ? bloque('Equipo en este ticket',
+        h('p', { text: `Apoyo: ${datos.apoyos.map(x => (x.id === state.user.id ? `${x.nombre} (tú)` : x.nombre)).join(', ') || 'nadie todavía'}` }),
+        puede.has('sumar_apoyo') ? boton('Sumar apoyo', () => hojas.sumarApoyo(t, datos.equipo, datos.apoyos, listo), false) : null) : null,
       bloque('Visitas', datos.visitas.length
         ? datos.visitas.map(v => h('p', { class: `tkt-visita tkt-visita--${v.situacion}`, text: `${fechaVisita(v.programada_para)} · ${SITUACION[v.situacion]}${v.motivo ? ` (${v.motivo})` : ''}` }))
         : h('p', { class: 'tkt-tenue', text: 'Sin visitas' })),

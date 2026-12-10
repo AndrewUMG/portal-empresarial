@@ -67,6 +67,56 @@ export function asignar(t, equipo, listo) {
   hoja({ titulo: 'Asignar ticket', subtitulo: 'Se muestra cuántos tiene abiertos cada uno.', boton: 'Asignar', contenido: [tecnico.el, notaInterna.el], campos: [[tecnico, 'Elige a quién se lo pasas.']], enviar: () => api.accion(t.id, 'asignar', { tecnicoId: tecnico.valor(), nota: notaInterna.valor() }), listo });
 }
 
+// El equipo con su carga, para no pasarle trabajo a ciegas.
+function companeros(etiqueta, equipo, excluidos) {
+  const candidatos = equipo.filter(e => !excluidos.includes(e.id));
+  const cargas = candidatos.filter(e => !Number(e.ausente)).map(e => Number(e.abiertos));
+  // Solo tiene sentido señalar a quien menos tiene cuando no están todos igual.
+  const menos = new Set(cargas).size > 1 ? Math.min(...cargas) : null;
+  return opciones(etiqueta, candidatos.map((e) => {
+    const ausente = Boolean(Number(e.ausente));
+    const carga = `${e.abiertos} abierto${Number(e.abiertos) === 1 ? '' : 's'}${Number(e.visitas_hoy) ? ` · ${e.visitas_hoy} visita${Number(e.visitas_hoy) === 1 ? '' : 's'} hoy` : ''}`;
+    return {
+      valor: e.id, deshabilitado: ausente,
+      texto: `${e.nombre}${e.id === state.user.id ? ' (tú)' : ''}`,
+      detalle: ausente ? 'Ausente hoy · no disponible' : `${carga}${Number(e.abiertos) === menos ? ' · es quien menos tiene' : ''}`
+    };
+  }), { obligatorio: true, columna: true });
+}
+
+export function pasar(t, equipo, listo) {
+  const destino = companeros('A quién se lo pasas', equipo, [t.tecnico_id]);
+  const motivo = area('Motivo', { obligatorio: true, max: 500, placeholder: 'Por qué se lo pasas' });
+  hoja({
+    titulo: 'Pasar ticket', subtitulo: 'Sigue siendo tuyo hasta que la otra persona acepte.', boton: 'Enviar solicitud', contenido: [destino.el, motivo.el],
+    campos: [[destino, 'Elige a quién se lo pasas.'], [motivo, 'Escribe por qué lo pasas.']],
+    enviar: () => api.accion(t.id, 'pasar', { tecnicoId: destino.valor(), motivo: motivo.valor() }), listo
+  });
+}
+
+export function sumarApoyo(t, equipo, apoyos, listo) {
+  const destino = companeros('Quién te apoya', equipo, [t.tecnico_id, ...apoyos.map(x => x.id)]);
+  const detalle = linea('Qué necesitas', { max: 500, placeholder: 'Opcional' });
+  hoja({
+    titulo: 'Sumar apoyo', subtitulo: 'Te ayuda en el ticket; quien responde sigue siendo la misma persona.', boton: 'Sumar', contenido: [destino.el, detalle.el],
+    campos: [[destino, 'Elige quién apoya.']],
+    enviar: () => api.accion(t.id, 'apoyo', { tecnicoId: destino.valor(), nota: detalle.valor() }), listo
+  });
+}
+
+export const salirApoyo = (t, listo) => conTexto(t, 'salir-apoyo', listo, { titulo: 'Salir del apoyo', subtitulo: 'Se avisa a quien responde por el ticket.', etiqueta: 'Motivo', campo: 'motivo', boton: 'Salir del apoyo' });
+export const rechazarPase = (t, listo) => conTexto(t, 'rechazar-pase', listo, { titulo: 'No puedo recibirlo', subtitulo: 'El ticket sigue con quien lo envió, que podrá pasarlo a otra persona.', etiqueta: 'Motivo', campo: 'motivo', boton: 'Rechazar', placeholder: 'Estoy en una visita toda la tarde' });
+
+export function registrarTrabajo(t, listo) {
+  const texto = area('Qué hiciste', { obligatorio: true, max: 1000, placeholder: 'Cambié la fuente de poder' });
+  const tiempo = select('Tiempo dedicado', [[15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [240, '4 horas']].map(([valor, nombre]) => ({ valor, texto: nombre })), { valor: 30, obligatorio: true });
+  hoja({
+    titulo: 'Registrar mi trabajo', subtitulo: 'Queda en el historial. Solo lo ve IT.', boton: 'Guardar', contenido: [texto.el, tiempo.el],
+    campos: [[texto, 'Escribe qué hiciste.'], [tiempo, 'Elige el tiempo.']],
+    enviar: () => api.accion(t.id, 'trabajo', { texto: texto.valor(), minutos: Number(tiempo.valor()) }), listo
+  });
+}
+
 export function prioridad(t, nueva, listo) {
   const nivel = opciones('Prioridad', state.catalogo.prioridades.filter(p => p.codigo !== t.prioridad)
     .map(p => ({ valor: p.codigo, texto: p.nombre, detalle: `resolver en ${p.minutos_resolver / 60} h` })), { valor: nueva, obligatorio: true, columna: true });

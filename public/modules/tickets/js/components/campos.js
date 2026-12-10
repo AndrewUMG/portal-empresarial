@@ -65,7 +65,7 @@ export function select(etiqueta, opciones, { vacio = 'Elige una opción', valor 
 // Botones de opción en tarjeta. `opciones`: [{ valor, texto, detalle? }]
 export function opciones(etiqueta, lista, { valor = '', obligatorio = false, columna = false, alCambiar } = {}) {
   const nombre = `tkt-r${++n}`;
-  const entradas = lista.map(o => h('input', { type: 'radio', name: nombre, value: String(o.valor), checked: String(o.valor) === String(valor) }));
+  const entradas = lista.map(o => h('input', { type: 'radio', name: nombre, value: String(o.valor), checked: String(o.valor) === String(valor), disabled: o.deshabilitado }));
   const mensaje = h('p', { class: 'tkt-campo-error', hidden: true });
   const el = h('fieldset', { class: 'tkt-campo' },
     h('legend', { text: `${etiqueta}${obligatorio ? ' *' : ''}` }),

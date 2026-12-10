@@ -7,7 +7,8 @@ import * as api from '../api/ticketsApi.js';
 import { chipPrioridad, chipPlazo, chipEstado, PRIORIDAD } from '../components/chips.js';
 import { listado, doble, pestanas, abrirTicket } from './lista.js';
 import { vacio, boton } from './estados.js';
-import { tomar } from './acciones.js';
+import { tomar, rechazarPase } from './acciones.js';
+import { cintaSinAvisos } from './avisosTelefono.js';
 import { aNombreDeAlguien, avisoGeneral } from './mesa.js';
 import { abrirHoja } from '../components/modal.js';
 import { select } from '../components/campos.js';
@@ -34,6 +35,23 @@ export async function mostrarBandeja(cont) {
   const zonaKpis = h('div', { class: 'tkt-kpis' });
   const zonaPestanas = h('div', {});
   const zonaLista = h('div', { class: 'tkt-lista' });
+  const zonaPases = h('div', {});
+  const zonaAvisos = h('div', {});
+  let pases = [];
+
+  // «Te quieren pasar»: se responde desde aquí o entrando al ticket.
+  function dibujarPases() {
+    montar(zonaPases, pases.map((p) => h('div', { class: 'tkt-aviso tkt-aviso--info tkt-aviso--accion' },
+      icono('swap-horizontal-outline'),
+      h('span', {}, h('strong', { text: `${p.de} te quiere pasar ${p.correlativo} · ${p.asunto}` }),
+        h('small', { text: `Motivo: «${p.motivo}». Prioridad ${(PRIORIDAD[p.prioridad] || 'sin definir').toLowerCase()}. Tienes ${p.abiertos} ticket${Number(p.abiertos) === 1 ? '' : 's'} abierto${Number(p.abiertos) === 1 ? '' : 's'}.` })),
+      boton('Ver ticket', () => abrirTicket(p.ticket_id), false),
+      boton('Rechazar', () => rechazarPase({ id: p.ticket_id }, cargar), false),
+      boton('Aceptar', async (e) => {
+        e.currentTarget.disabled = true;
+        try { await api.accion(p.ticket_id, 'aceptar-pase'); abrirTicket(p.ticket_id); } catch (error) { window.toast?.error('No se pudo aceptar', error.message); cargar(); }
+      }))));
+  }
 
   const selector = (clave, etiqueta, opciones) => {
     const control = h('select', { class: 'tkt-select-filtro', 'aria-label': etiqueta, 'data-filtro': clave },
@@ -148,10 +166,12 @@ export async function mostrarBandeja(cont) {
     const miTurno = ++turno;
     try {
       const { soloVencidos, ...consulta } = filtros;
-      const [lista, r] = await Promise.all([api.listar({ vista: 'bandeja', ...consulta }), api.resumen()]);
+      const [lista, r, solicitudes] = await Promise.all([api.listar({ vista: 'bandeja', ...consulta }), api.resumen(), api.pases()]);
       if (miTurno !== turno) return;
       filas = lista;
       resumen = r.bandeja || {};
+      pases = solicitudes;
+      dibujarPases();
       dibujar();
     } catch (error) {
       if (miTurno !== turno) return;
@@ -166,6 +186,7 @@ export async function mostrarBandeja(cont) {
       h('div', { class: 'tkt-botones' },
         boton([icono('megaphone-outline'), 'Aviso general'], () => avisoGeneral(), false),
         boton([icono('add-outline'), 'A nombre de alguien'], () => aNombreDeAlguien((t) => abrirTicket(t.id))))),
-    zonaKpis, zonaPestanas, barra, zonaLista);
+    zonaAvisos, zonaPases, zonaKpis, zonaPestanas, barra, zonaLista);
+  cintaSinAvisos(zonaAvisos);
   return { refrescar: () => { if (!document.querySelector('.modal-overlay')) cargar(); } };
 }

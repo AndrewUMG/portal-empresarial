@@ -20,6 +20,10 @@ Diseño aprobado (Figma): `https://www.figma.com/design/cOTTAzNF8ukH7TKtpdjiMt`,
 - **Quién:** todo el personal reporta (`tickets.ver`, `tickets.reportar`; cualquier rol nuevo nace con ambos, `core/permissions/permisosDeTodos.js`).
 - **Equipo IT:** atender exige `tickets.atender` **y** estar en `ticket_tecnicos`. Quien tiene `coordina` también asigna, reasigna, anula y configura.
 - **Anular:** quien reportó, solo mientras nadie lo trabaja; después, coordinación. Duplicado se marca sobre un ticket sin tomar.
+- **Pasar un ticket:** quien responde puede pedir pasarlo a un compañero (en atención o con visita programada), con motivo. Sigue siendo suyo, y el plazo corre, hasta que la otra persona acepte; puede rechazar con motivo y quien envió, retirar la solicitud u ofrecerlo a otra persona. Una sola solicitud pendiente por ticket; vence a las 4 horas hábiles y avisa a coordinación. No se ofrece a quien está ausente. Coordinación sigue asignando directo (`asignar`), lo que anula la solicitud pendiente.
+- **Apoyo:** quien responde o coordinación suman compañeros. El apoyo comenta y registra su trabajo (nota interna con el tiempo: 15 min a 4 h), puede salir con motivo y ve el ticket en «Míos» y su visita en la agenda; no resuelve, pausa ni cierra. Se conserva si el ticket se pasa; se termina si vuelve a la bandeja. Quien reportó no ve ni los apoyos ni las solicitudes.
+- **Apoyo en documentos:** la orden de soporte los nombra y el Reporte IT cuenta «Apoyos» aparte, sin cambiar los promedios.
+- **Avisos en el teléfono:** a IT y a quien aprueba compras se les ofrece al entrar la primera vez desde un teléfono; a quien reporta, al enviar su primer ticket. Se pregunta una vez por persona y dispositivo; al aceptar se marcan los avisos de Tickets en «Celular». Después: Menú › «Avisos en el teléfono» (`views/avisosTelefono.js`).
 - **«A mí también»:** solo en fallas abiertas del último día. Quien se suma ve el avance, no el teléfono, la descripción, las fotos ni la conversación de quien reportó.
 - **Visitas:** solo en sedes presenciales y en horario laboral. Si el ticket se resuelve o se pausa antes del día de la visita, o se resuelve por remoto o teléfono, la visita queda cancelada y no cuenta como hecha.
 - **Compras de equipo:** las aprueba quien tiene `tickets.aprobar` (Gerente) antes de que IT las trabaje.
@@ -59,6 +63,7 @@ Todo lo anterior es un valor inicial: sedes, áreas, categorías, plazos, listas
 - Consultas: `GET /` (`vista=mios|bandeja|compras`), `/:id`, `/formulario`, `/resumen`, `/similares`, `/agenda`, `/personas`, `/plazo` (prioridad y plazo antes de enviar), `/disponibilidad` (días y horario de un mes), `/:id/orden` (PDF).
 - Reportar: `POST /` (con `idempotencyKey` y hasta 3 fotos en `fotos`).
 - Acciones: `POST /:id/` + `tomar`, `asignar`, `devolver`, `visita`, `visita-no-hecha`, `otra-fecha`, `espera`, `reanudar`, `responder`, `resolver`, `confirmar`, `firma` (`medio=pantalla|papel`, `nombre`, un archivo en `fotos`), `sigue-fallando`, `reabrir`, `anular`, `duplicado`, `prioridad`, `aprobar`, `rechazar`, `contacto`, `a-mi-tambien`, `comentarios`. `resolver`, `firma` y `comentarios` exigen `idempotencyKey`.
+- Pases y apoyo: `GET /pases` (las que esperan mi respuesta); `POST /:id/` + `pasar` (`tecnicoId`, `motivo`), `aceptar-pase`, `rechazar-pase` (`motivo`), `retirar-pase`, `apoyo` (`tecnicoId`, `nota`), `salir-apoyo` (`motivo`), `trabajo` (`texto`, `minutos`). Tablas `ticket_pases` y `ticket_apoyos` (script `tickets_pases_y_apoyo`).
 - El detalle devuelve `acciones`: las pantallas muestran solo esos botones.
 - Aviso general: `GET|POST /avisos`, `DELETE /avisos/:id`. Ausencias: `GET|POST /ausencias`, `DELETE /ausencias/:id`.
 

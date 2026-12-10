@@ -38,7 +38,8 @@ class ColaboracionRepository {
   // Las que esperan mi respuesta.
   pasesPara(usuarioId) {
     return db.query(
-      `SELECT p.id, p.ticket_id, p.motivo, p.vence_en, d.nombre AS de, t.correlativo, t.asunto, t.prioridad, t.vence_resolver
+      `SELECT p.id, p.ticket_id, p.motivo, p.vence_en, d.nombre AS de, t.correlativo, t.asunto, t.prioridad, t.vence_resolver,
+         (SELECT COUNT(*) FROM tickets k WHERE k.tecnico_id = p.para_usuario_id AND k.estado IN ('en_atencion','visita_programada','en_espera')) AS abiertos
        FROM ticket_pases p JOIN tickets t ON t.id = p.ticket_id JOIN usuarios d ON d.id = p.de_usuario_id
        WHERE p.para_usuario_id = ? AND p.estado = 'pendiente' AND t.tecnico_id = p.de_usuario_id ORDER BY p.id`,
       [usuarioId], 'tickets_pases:para');

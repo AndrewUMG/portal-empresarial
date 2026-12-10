@@ -5,6 +5,7 @@ import * as api from '../api/ticketsApi.js';
 import { chipEstado } from '../components/chips.js';
 import { crearFormulario } from './formulario.js';
 import { enlace, pantallaMensaje } from './estados.js';
+import { preguntaTrasReportar } from './avisosTelefono.js';
 
 export async function mostrarReportar(cont, params) {
   const de = Number(params.get('de')) || null;
@@ -50,10 +51,12 @@ export async function mostrarReportar(cont, params) {
 export async function mostrarEnviado(cont, id) {
   const { ticket } = await api.detalle(id);
   const compra = ticket.estado === 'por_aprobar';
+  const zonaAvisos = h('div', {});
   montar(cont, pantallaMensaje({
     icono: 'checkmark-circle-outline', tono: 'exito', titulo: `Ticket ${ticket.correlativo} enviado`,
     texto: compra ? 'Gerencia ya recibió el aviso. Te notificaremos cuando decida.' : 'Soporte IT ya recibió el aviso. Te notificaremos cuando alguien lo tome.',
     acciones: [chipEstado(ticket), enlace('Reportar otro', '#/reportar', false), enlace('Ver mi ticket', `#/ticket/${id}`)]
-  }));
+  }), zonaAvisos);
+  preguntaTrasReportar(zonaAvisos);
   return {};
 }
