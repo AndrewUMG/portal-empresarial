@@ -79,6 +79,8 @@ const MODULOS = [
   {
     id: 'tickets',
     nombre: 'Tickets IT',
+    nombreCorto: 'Tickets IT',
+    resumen: 'Pedir ayuda a informática',
     descripcion: 'Pide ayuda al equipo de informática y sigue la atención de tu caso.',
     icono: 'headset-outline',
     path: '/modules/tickets',
