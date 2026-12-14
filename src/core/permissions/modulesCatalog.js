@@ -7,6 +7,8 @@ const MODULOS = [
   {
     id: 'vales',
     nombre: 'Vales de Arte',
+    nombreCorto: 'Vales de Arte',
+    resumen: 'Crear, autorizar y seguir vales',
     descripcion: 'Gestión, creación y control de vales artísticos y órdenes de diseño.',
     icono: 'color-palette-outline',
     path: '/modules/vales',
@@ -16,6 +18,8 @@ const MODULOS = [
   {
     id: 'admin',
     nombre: 'Administración Central',
+    nombreCorto: 'Administración',
+    resumen: 'Usuarios, roles y talleres',
     descripcion: 'Gestión de roles, permisos, usuarios y reportería del portal.',
     icono: 'settings-outline',
     path: '/modules/admin',
@@ -25,6 +29,8 @@ const MODULOS = [
   {
     id: 'prompts',
     nombre: 'Generador de Prompts',
+    nombreCorto: 'Prompts',
+    resumen: 'Imágenes de productos',
     descripcion: 'Arma prompts para generar imágenes de productos a partir de sus parámetros.',
     icono: 'sparkles-outline',
     path: '/modules/prompts',
@@ -34,6 +40,8 @@ const MODULOS = [
   {
     id: 'viaticos',
     nombre: 'Calculadora de Viáticos',
+    nombreCorto: 'Viáticos',
+    resumen: 'Solicitar y liquidar viajes',
     descripcion: 'Solicita, autoriza y liquida los viáticos de viajes de trabajo.',
     icono: 'car-outline',
     path: '/modules/viaticos',
@@ -43,6 +51,8 @@ const MODULOS = [
   {
     id: 'incidencias',
     nombre: 'Incidencias',
+    nombreCorto: 'Incidencias',
+    resumen: 'Reportar problemas de tienda',
     descripcion: 'Reporta problemas de tus tiendas con fotos; los técnicos los resuelven y quedan registrados.',
     icono: 'construct-outline',
     path: '/modules/incidencias',
@@ -52,6 +62,8 @@ const MODULOS = [
   {
     id: 'tiempos',
     nombre: 'Calculadora de Tiempos',
+    nombreCorto: 'Tiempos',
+    resumen: 'Días y fecha de entrega',
     descripcion: 'Calcula en cuántos días se entrega un pedido y consulta la tabla de tiempos de producción.',
     icono: 'timer-outline',
     path: '/modules/tiempos',
@@ -61,6 +73,8 @@ const MODULOS = [
   {
     id: 'proyectos',
     nombre: 'Proyectos',
+    nombreCorto: 'Proyectos',
+    resumen: 'Ventas por nicho',
     descripcion: 'Proyectos de venta por nicho: reparto de empresas entre asesores, gestión y cierre.',
     icono: 'folder-open-outline',
     path: '/modules/proyectos',
@@ -70,6 +84,8 @@ const MODULOS = [
   {
     id: 'pantallas',
     nombre: 'Pantallas',
+    nombreCorto: 'Pantallas',
+    resumen: 'Televisiones de la planta',
     descripcion: 'Anuncios, cumpleaños, métricas y órdenes en las televisiones de la planta.',
     icono: 'tv-outline',
     path: '/modules/pantallas',

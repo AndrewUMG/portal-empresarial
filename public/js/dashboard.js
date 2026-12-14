@@ -186,6 +186,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       card.href = module.path;
       card.className = 'module-card';
       card.style.setProperty('--module-color', module.color);
+      card.dataset.modulo = module.id;
+      card.draggable = false;
       
       card.innerHTML = `
         <div class="module-icon-container">
@@ -194,6 +196,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
         <div class="module-info">
           <h3 class="module-title">${module.nombre}</h3>
+          <span class="module-short">${module.nombreCorto || module.nombre}</span>
+          <span class="module-resumen">${module.resumen || ''}</span>
           <p class="module-description">${module.descripcion}</p>
         </div>
         <div class="module-cta">
@@ -205,6 +209,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       modulesContainer.appendChild(card);
       burbujas[module.id] = { elemento: card.querySelector('.module-badge'), cantidad: 0 };
     });
+    window.selectorModulos.iniciar({ contenedor: modulesContainer, userId: currentUser.id });
     cargarResumenNotificaciones();
   }
 });
