@@ -26,6 +26,8 @@ Diseño aprobado (Figma): `https://www.figma.com/design/cOTTAzNF8ukH7TKtpdjiMt`,
 - **Avisos en el teléfono:** a IT y a quien aprueba compras se les ofrece al entrar la primera vez desde un teléfono; a quien reporta, al enviar su primer ticket. Se pregunta una vez por persona y dispositivo; al aceptar se marcan los avisos de Tickets en «Celular». Después: Menú › «Avisos en el teléfono» (`views/avisosTelefono.js`).
 - **«A mí también»:** solo en fallas abiertas del último día. Quien se suma ve el avance, no el teléfono, la descripción, las fotos ni la conversación de quien reportó.
 - **Visitas:** solo en sedes presenciales y en horario laboral. Si el ticket se resuelve o se pausa antes del día de la visita, o se resuelve por remoto o teléfono, la visita queda cancelada y no cuenta como hecha.
+- **Cambio de prioridad:** el plazo nuevo se cuenta desde el alta y conserva las pausas que el ticket ya tuvo (espera o resuelto); vale igual cuando «A mí también» lo sube a urgente.
+- **Listas:** los abiertos van por lo que vence antes; los cerrados y anulados, por lo último que se cerró. Un fallo en un ticket o en un paso del cierre automático no detiene los demás.
 - **Compras de equipo:** las aprueba quien tiene `tickets.aprobar` (Gerente) antes de que IT las trabaje.
 - **Estados:** por aprobar, nuevo, en atención, visita programada, en espera, resuelto, cerrado, anulado. Reabrir devuelve el ticket a «en atención».
 - **Prioridad de una falla:** no puedo trabajar = alta (urgente si afecta a varias personas); a medias = media; puede esperar = baja.

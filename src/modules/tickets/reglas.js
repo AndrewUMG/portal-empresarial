@@ -96,6 +96,21 @@ function minutosAlDetener(cfg, momento, venceResolver) {
 const reanudarPlazo = (cfg, momento, venceResolver, minutosRestantes) =>
   (minutosRestantes ? sumarMinutos(cfg, momento, minutosRestantes) : venceResolver);
 
+// Rehace sobre un plazo nuevo las pausas que ya tuvo el ticket (espera o resuelto), igual que ocurrieron.
+// `abiertaDesde` es el inicio de la pausa que sigue corriendo, si la hay.
+function conPausas(cfg, vence, eventos) {
+  let actual = vence;
+  let abiertaDesde = null;
+  for (const e of eventos) {
+    if (e.tipo === 'espera' || e.tipo === 'solucion') abiertaDesde = abiertaDesde || e.creado_en;
+    else if (abiertaDesde) {
+      actual = reanudarPlazo(cfg, e.creado_en, actual, minutosAlDetener(cfg, abiertaDesde, actual));
+      abiertaDesde = null;
+    }
+  }
+  return { vence: actual, abiertaDesde };
+}
+
 // «en_tiempo», «por_vencer», «vencido» o «detenido»; null cuando no hay plazo que mirar.
 function semaforo(cfg, momento, ticket, minutosTotales, porcentaje) {
   if (ticket.estado === E.EN_ESPERA) return { situacion: 'detenido', vence: null };
@@ -132,6 +147,6 @@ const finDeReapertura = (cerradoEn, dias) => texto(aMs(cerradoEn) + dias * MS_DI
 const dentroDeReapertura = (momento, cerradoEn, dias) => Boolean(cerradoEn) && aMs(momento) - aMs(cerradoEn) <= dias * MS_DIA;
 
 module.exports = {
-  ACCIONES, permite, accionesPosibles, prioridadDeFalla, ahora, aMs, plazos, sumarMinutos, minutosAlDetener, reanudarPlazo,
+  ACCIONES, permite, accionesPosibles, prioridadDeFalla, ahora, aMs, plazos, sumarMinutos, minutosAlDetener, reanudarPlazo, conPausas,
   semaforo, errorDeVisita, horarioDe, venceConfirmacion, finDeReapertura, dentroDeReapertura, finDelDiaHabil, minutosEntre, esDiaLaboral
 };

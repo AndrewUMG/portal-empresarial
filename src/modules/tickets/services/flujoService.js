@@ -7,6 +7,7 @@ const { idObligatorio, idOpcional, validarTelefono } = require('../../../core/ut
 const catalogo = require('../repositories/catalogoRepository');
 const tickets = require('../repositories/ticketRepository');
 const colaboracion = require('../repositories/colaboracionRepository');
+const reporte = require('../repositories/reporteRepository');
 const ticketService = require('./ticketService');
 const alcance = require('./alcanceService');
 const archivos = require('./archivoService');
@@ -53,6 +54,14 @@ class FlujoService {
       if (error.status === 404) return { ticket: { id }, acciones: [] };
       throw error;
     }
+  }
+
+  // Plazos con otra prioridad, contados desde el alta y sin perder el tiempo que el reloj estuvo detenido.
+  async _plazosCon(cfg, ticket, categoria, prioridad) {
+    const { venceTomar, venceResolver } = reglas.plazos(cfg, ticket.creado_en, categoria, prioridad);
+    const { vence, abiertaDesde } = reglas.conPausas(cfg, venceResolver, await reporte.pausas([ticket.id]));
+    const minutosRestantes = ticket.estado === ESTADO.EN_ESPERA && abiertaDesde ? reglas.minutosAlDetener(cfg, abiertaDesde, vence) : null;
+    return { venceTomar, venceResolver: vence, minutosRestantes };
   }
 
   // Si el ticket cambia de manos o deja de estar con IT, la solicitud pendiente ya no aplica.
@@ -427,16 +436,16 @@ class FlujoService {
   }
 
   prioridad(usuario, id, datos) {
-    return this._aplicar(usuario, id, 'prioridad', async ({ ticket, cfg, ahora }) => {
+    return this._aplicar(usuario, id, 'prioridad', async ({ ticket, cfg }) => {
       if (!PRIORIDADES.includes(datos.prioridad) || datos.prioridad === ticket.prioridad) throw new ErrorDeNegocio('Elige otra prioridad.', 400);
       const motivo = obligatorio(datos.motivo, 500, 'Escribe por qué cambia.');
       const fila = (await catalogo.prioridades()).find(p => p.codigo === datos.prioridad);
       const categoria = await catalogo.categoria(ticket.categoria_id) || { tipo: ticket.tipo };
-      const { venceTomar, venceResolver } = reglas.plazos(cfg, ticket.creado_en, categoria, fila);
+      const { venceTomar, venceResolver, minutosRestantes } = await this._plazosCon(cfg, ticket, categoria, fila);
       return {
         campos: {
           prioridad: fila.codigo, vence_tomar: venceTomar, vence_resolver: venceResolver,
-          minutos_restantes: ticket.estado === ESTADO.EN_ESPERA ? reglas.minutosAlDetener(cfg, ahora, venceResolver) : null
+          minutos_restantes: minutosRestantes
         },
         eventos: [{ tipo: 'prioridad', texto: `Cambió la prioridad a ${fila.nombre}: ${motivo}`, interno: true }]
       };
@@ -510,11 +519,14 @@ class FlujoService {
       const subir = ticket.impacto === 'no_puedo_trabajar' && ticket.prioridad === 'alta';
       const cfg = await calendarioService.cargar();
       const urgente = subir ? (await catalogo.prioridades()).find(p => p.codigo === 'urgente') : null;
-      const nuevos = urgente ? reglas.plazos(cfg, ticket.creado_en, { tipo: 'falla' }, urgente) : null;
+      const nuevos = urgente ? await this._plazosCon(cfg, ticket, { tipo: 'falla' }, urgente) : null;
       await db.transaccion(async (tx) => {
         await tickets.agregarAfectado(tx, id, usuario.id);
         const campos = { varios_afectados: 1 };
-        if (nuevos) Object.assign(campos, { prioridad: 'urgente', vence_tomar: nuevos.venceTomar, vence_resolver: ticket.estado === ESTADO.EN_ESPERA ? ticket.vence_resolver : nuevos.venceResolver });
+        if (nuevos) {
+          Object.assign(campos, { prioridad: 'urgente', vence_tomar: nuevos.venceTomar, vence_resolver: nuevos.venceResolver });
+          if (ticket.estado === ESTADO.EN_ESPERA) campos.minutos_restantes = nuevos.minutosRestantes;
+        }
         await tickets.actualizarSi(tx, id, { estado: ticket.estado, tecnicoId: ticket.tecnico_id }, campos);
         await tickets.insertarEvento(tx, { ticketId: id, usuarioId: usuario.id, tipo: 'afectado', texto: 'Indicó que también le pasa.' });
       });

@@ -224,7 +224,7 @@ class TicketService {
       tickets.archivos(id, interno || (relacion.aprueba && Boolean(ticket.requiere_aprobacion))),
       tickets.visitas(id),
       this._conSemaforo([ticket], config),
-      interno && ticket.solicitante_id ? tickets.listar({ solicitanteId: ticket.solicitante_id, exceptoId: id, limite: 5 }) : [],
+      interno && ticket.solicitante_id ? tickets.listar({ solicitanteId: ticket.solicitante_id, exceptoId: id, recientes: true, limite: 5 }) : [],
       relacion.coordina || relacion.responsable ? catalogo.equipo() : []
     ]);
     const confirmarAntes = ticket.estado === ESTADO.RESUELTO

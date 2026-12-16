@@ -64,7 +64,7 @@ class TicketRepository {
     return filas[0] || null;
   }
 
-  // `f`: { mios, soloCompras, estados, sedeId, categoriaId, prioridad, tecnicoId, sinTecnico, q, solicitanteId, exceptoId, limite }
+  // `f`: { mios, soloCompras, estados, sedeId, categoriaId, prioridad, tecnicoId, sinTecnico, q, solicitanteId, exceptoId, recientes, limite }
   listar(f) {
     const donde = [];
     const params = [];
@@ -93,10 +93,15 @@ class TicketRepository {
       donde.push(`(t.correlativo LIKE ? OR t.asunto LIKE ? OR t.solicitante_nombre LIKE ? OR ${anydesk})`);
       params.push(como(f.q), como(f.q), como(f.q), como(f.q), ...(f.mios ? [f.mios, f.mios] : []));
     }
-    // Primero lo que vence antes; lo que no tiene plazo, por llegada.
+    // Abiertos: primero lo que vence antes. Cerrados: lo último que se cerró, para que el tope no esconda lo nuevo.
+    const cerrado = "t.estado IN ('cerrado','anulado')";
+    const orden = f.recientes ? 't.id DESC' : [
+      cerrado, `IF(${cerrado}, NULL, t.vence_resolver IS NULL)`, `IF(${cerrado}, NULL, t.vence_resolver)`,
+      `IF(${cerrado}, COALESCE(t.cerrado_en, t.actualizado_en), NULL) DESC`, 't.id DESC'
+    ].join(', ');
     return db.query(
       `SELECT ${COLUMNAS} ${FROM_TICKET} ${donde.length ? `WHERE ${donde.join(' AND ')}` : ''}
-       ORDER BY t.estado IN ('cerrado','anulado'), t.vence_resolver IS NULL, t.vence_resolver, t.id DESC LIMIT ?`,
+       ORDER BY ${orden} LIMIT ?`,
       [...params, f.limite || 200], 'tickets:listar');
   }
 
@@ -235,7 +240,7 @@ class TicketRepository {
   }
 
   resueltos() {
-    return db.query("SELECT id, correlativo, solicitante_id, tecnico_id, resuelto_en FROM tickets WHERE estado = 'resuelto' LIMIT 500", [], 'tickets:resueltos');
+    return db.query("SELECT id, correlativo, solicitante_id, tecnico_id, resuelto_en FROM tickets WHERE estado = 'resuelto' ORDER BY resuelto_en LIMIT 500", [], 'tickets:resueltos');
   }
 
   // Claves de operación: un reintento devuelve lo que ya se hizo. Se guardan dentro de la transacción de la operación.
