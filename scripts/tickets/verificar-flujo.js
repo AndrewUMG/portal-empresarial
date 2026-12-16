@@ -190,7 +190,7 @@ async function verificar() {
   prueba('La visita sale en la agenda', r.status === 200 && r.datos.some(v => v.ticket_id === A), como_json(r));
   r = await rep('POST', `/${A}/otra-fecha`, { texto: 'Mejor por la tarde' });
   prueba('Quien reporta pide otra fecha', r.status === 200 && r.datos.ticket.estado === 'en_atencion' && r.datos.visitas[0].situacion === 'cancelada', como_json(r));
-  await duena('POST', `/${A}/visita`, { fecha: lunes, hora: '15:00' });
+  await duena('POST', `/${A}/visita`, { fecha: lunes, hora: '10:00' }); // a las 10:00 es horario laboral también si ese día es sábado
   r = await duena('POST', `/${A}/visita-no-hecha`, { motivoId: motivoSinVisita });
   prueba('Visita que no se pudo hacer, con motivo', r.status === 200 && r.datos.ticket.estado === 'en_atencion' && r.datos.visitas[0].situacion === 'no_hecha', como_json(r));
 
