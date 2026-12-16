@@ -30,12 +30,14 @@ const supabaseStorage = require(path.join(RAIZ, 'src', 'core', 'files', 'supabas
 const { extensionParaTipo } = require(path.join(RAIZ, 'src', 'core', 'files', 'fileSignature'));
 
 // El bucket de siempre y el de Incidencias comparten este almacén en memoria.
-for (const destino of [supabaseStorage, supabaseStorage.incidencias]) {
+for (const destino of [supabaseStorage, supabaseStorage.incidencias, supabaseStorage.tickets]) {
   destino.subir = async (buffer, nombreOriginal, mimeType) => {
     const objeto = crypto.randomBytes(16).toString('hex') + (extensionParaTipo(mimeType) || '');
     almacen.set(`/${objeto}`, { buffer, tipo: mimeType });
     return { path: objeto, url: `http://127.0.0.1:${PUERTO}/${objeto}`, size: buffer.length };
   };
   destino.eliminar = async (url) => { almacen.delete(new URL(url).pathname); return true; };
+  // Solo Tickets lee sus archivos desde el servidor (la firma de la orden).
+  if (destino === supabaseStorage.tickets) destino.descargar = async url => almacen.get(new URL(url).pathname).buffer;
 }
 console.log(`[stub-storage] Storage de pruebas en memoria, sirviendo en http://127.0.0.1:${PUERTO}`);
