@@ -90,7 +90,7 @@ const ESTADOS_ADJUNTOS = [ESTADOS_TALLER.VERIFICANDO_ADJUNTOS, ESTADOS_TALLER.AD
 const ESTADOS_ADJUNTOS_VISIBLES_ASESOR = [ESTADOS_TALLER.ADJUNTOS_RECHAZADOS, ESTADOS_TALLER.ADJUNTOS_RESPONDIDOS];
 const esPendienteAsignacion = (estado) => estado === ESTADOS_TALLER.PENDIENTE_ASIGNACION || ESTADOS_ADJUNTOS.includes(estado);
 
-// Lo que espera la atención del taller con plazo (adjuntos por verificar o ya respondidos): llega con notificación y se ve siempre,
+// Lo que espera la atención del taller con plazo (adjuntos por verificar o ya respondidos): el Administrador también lo ve
 // aunque la entrega del vale caiga en un mes posterior al de la ventana.
 const ESTADOS_QUE_ESPERAN_AL_TALLER = [ESTADOS_TALLER.VERIFICANDO_ADJUNTOS, ESTADOS_TALLER.ADJUNTOS_RESPONDIDOS];
 const esperaAlTaller = (estadoTaller) => ESTADOS_QUE_ESPERAN_AL_TALLER.includes(estadoTaller);
@@ -293,17 +293,15 @@ class ValeBuzonService {
         const miTaller = talleresActivos.find(t => t.encargado_id === idEfectivo);
         const puedeFusionar = (usuario.permissions || []).includes('vales.aprobar_general');
         if (!miTaller && !puedeFusionar) return [];
-        const ids = new Set(miTaller ? await valeTallerRepository.listarValeIdsDeTallerSinEstado(miTaller.id, ESTADOS_TALLER.APROBADO) : []);
-        if (puedeFusionar) (await valeRepository.listarIdsPorEstado(ESTADOS.APROBADO_DEPARTAMENTO)).forEach(id => ids.add(id));
-        const cargados = await valeRepository.listarParaBuzon({ ...base, valeIds: [...ids] });
-        // Los que esperan al taller entran aunque su entrega quede fuera de la ventana (la consulta de arriba la recorta por fecha).
-        const esperando = miTaller ? await valeTallerRepository.listarValeIdsDeTallerConEstados(miTaller.id, ESTADOS_QUE_ESPERAN_AL_TALLER) : [];
-        const yaCargados = new Set(cargados.map(v => v.id));
-        const faltantes = esperando.filter(id => !yaCargados.has(id));
-        const conEsperando = faltantes.length
-          ? [...cargados, ...await valeRepository.listarParaBuzon({ estadosTerminales: ESTADOS_TERMINALES, valeIds: faltantes })].sort((a, b) => a.id - b.id)
-          : cargados;
-        return this._conRechazosAbiertos(conEsperando, miTaller ? miTaller.id : 0);
+        // El trabajo pendiente del taller no se recorta por fecha de entrega; la cola de fusión sí.
+        const pendientes = miTaller ? await valeTallerRepository.listarValeIdsDeTallerSinEstado(miTaller.id, ESTADOS_TALLER.APROBADO) : [];
+        const propios = await valeRepository.listarParaBuzon({ estadosTerminales: ESTADOS_TERMINALES, valeIds: pendientes });
+        const yaCargados = new Set(propios.map(v => v.id));
+        const porFusionar = puedeFusionar
+          ? (await valeRepository.listarIdsPorEstado(ESTADOS.APROBADO_DEPARTAMENTO)).filter(id => !yaCargados.has(id))
+          : [];
+        const cargados = [...propios, ...await valeRepository.listarParaBuzon({ ...base, valeIds: porFusionar })].sort((a, b) => a.id - b.id);
+        return this._conRechazosAbiertos(cargados, miTaller ? miTaller.id : 0);
       }
       default: // Administrador, Gerente y demás: el buzón general, con los vales con rechazo de propuesta aunque caigan fuera de la ventana
         return this._conRechazosAbiertos(await valeRepository.listarParaBuzon(base), null);
@@ -685,7 +683,8 @@ class ValeBuzonService {
       });
     // Devuelto por un rechazo aceptado y aún en manos del taller (fila no aprobada): se ve siempre, sin ventana.
     const devueltos = new Set(miTaller || esAdministrador(usuario) ? await rechazoPropuestaRepository.listarValeIdsDevueltosDeTaller(miTaller ? miTaller.id : null) : []);
-    const enVentana = vistos.filter(v => devueltos.has(v.id) || esperaAlTaller(v.estado_taller) || dentroDeVentana(v, ventana));
+    // El taller ve todo lo que tiene pendiente, sea cual sea el período; el Administrador sigue filtrando por fecha.
+    const enVentana = miTaller ? vistos : vistos.filter(v => devueltos.has(v.id) || esperaAlTaller(v.estado_taller) || dentroDeVentana(v, ventana));
 
     // Un vale en el paso 5 cuyo asesor rechazó la propuesta de MI taller: su fila ya está aprobada (no entra arriba), pero el
     // taller debe responder, así que se muestra siempre, sin depender de la ventana de fechas.
@@ -950,16 +949,15 @@ class ValeBuzonService {
   async obtenerBuzonDisenador(usuario, ventana, filtroContador) {
     const activas = (await valeTallerRepository.listarActivasPorDisenador(usuario.id))
       .filter(a => [ESTADOS_TALLER.ASIGNADO, ESTADOS_TALLER.EN_PROCESO, ESTADOS_TALLER.EN_PAUSA, ESTADOS_TALLER.EN_REVISION].includes(a.estado));
-    // El Buzón arrastra lo anterior a la ventana: solo cuenta la cota superior.
-    const valesCargados = await valeRepository.listarParaBuzon({ hastaExclusivo: this._limitesDeVentana(ventana).hastaExclusivo, valeIds: activas.map(a => a.vale_id) });
+    // Sus asignaciones activas son trabajo pendiente: se ven sea cual sea el período elegido.
+    const valesCargados = await valeRepository.listarParaBuzon({ valeIds: activas.map(a => a.vale_id) });
     const valePorId = new Map(valesCargados.map(v => [v.id, v]));
     const vales = activas
       .map(a => {
         const vale = valePorId.get(a.vale_id);
         return vale ? { ...enriquecer(vale), estado_taller: a.estado } : null;
       })
-      .filter(Boolean)
-      .filter(v => dentroDeVentana(v, ventana));
+      .filter(Boolean);
 
     // Se dejan únicamente 3 contadores para el diseñador ("asignados sin
     // atraso", "asignados con atraso" y el vale en proceso) — no está en la
