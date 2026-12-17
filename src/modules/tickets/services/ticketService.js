@@ -9,6 +9,7 @@ const tickets = require('../repositories/ticketRepository');
 const colaboracion = require('../repositories/colaboracionRepository');
 const alcance = require('./alcanceService');
 const archivos = require('./archivoService');
+const retencion = require('../repositories/retencionRepository');
 const avisos = require('./avisosService');
 const parametros = require('../parametros');
 const ordenPdf = require('./ordenPdfService');
@@ -231,16 +232,18 @@ class TicketService {
       ? reglas.venceConfirmacion(await calendarioService.cargar(), ticket.resuelto_en, config.dias_cierre_automatico) : null;
     const sigue = relacion.soloSigue;
     const enlaces = await Promise.all([vista.duplicado_de, vista.relacionado_con].map(x => (x ? tickets.referencia(x) : null)));
+    const archivosHasta = !sigue && config.meses_retencion_archivos ? await retencion.disponibleHasta(id, config.meses_retencion_archivos) : null;
     const reabrirHasta = ticket.estado === ESTADO.CERRADO && relacion.reabrible ? reglas.finDeReapertura(ticket.cerrado_en, config.dias_reapertura) : null;
     return {
       ticket: {
-        ...(sigue ? reservar(vista) : vista), confirmar_antes: confirmarAntes, reabrir_hasta: reabrirHasta,
+        ...(sigue ? reservar(vista) : vista), confirmar_antes: confirmarAntes, reabrir_hasta: reabrirHasta, archivos_hasta: archivosHasta,
         principal: enlaces[0], anterior: enlaces[1]
       },
       eventos: sigue
         ? eventos.filter(e => !['comentario', 'otra_fecha', 'reapertura'].includes(e.tipo)).map(e => (e.tipo === 'cierre' ? { ...e, texto: 'El ticket se cerró.' } : e))
         : eventos,
-      archivos: sigue ? [] : lista,
+      // De un archivo eliminado quedan sus datos, nunca la dirección.
+      archivos: sigue ? [] : lista.map(a => (a.purgado_en ? { ...a, url: null } : a)),
       visitas,
       anteriores: anteriores.map(t => ({ id: t.id, correlativo: t.correlativo, asunto: t.asunto, estado: t.estado })),
       equipo,

@@ -48,6 +48,7 @@ Las migraciones de `database/migrations/` tocan solo la base del propio entorno,
 | Borrar archivos de Viáticos (fotos de defectos, PDF y comprobantes) al modificar o dar de baja una solicitud | `supabaseStorage.eliminar` (vía `archivosViaticoService.eliminarArchivos`) | Solo en producción |
 | Borrar el PDF de un recibo de Viáticos al quitarlo o si falla su registro (bucket de recibos) | `supabaseStorage.viaticosRecibos.eliminar` (vía `archivosViaticoService.eliminarRecibos`) | Solo en producción |
 | Purga de fotos de Incidencias (reporte y avances) por antigüedad desde el cierre, según el parámetro `meses_retencion_fotos` (0 = conservar siempre) | `retencionFotosWatcher` (Incidencias) | Solo en producción |
+| Purga de fotos y adjuntos de Tickets IT por antigüedad desde el cierre o la anulación, sin borrar la firma, la orden firmada ni el registro, según `meses_retencion_archivos` (0 = conservar siempre) | `retencionWatcher` (Tickets) | Solo en producción |
 | Enviar notificaciones push (Web Push) a los dispositivos suscritos | `pushService` (`src/core/notifications`) | Excepción: producción, staging y desarrollo, cada uno con sus claves (ver abajo) |
 
 Hoy el código no envía correos ni webhooks. Detalle del borrado de archivos: `.agents/modulos/vales de arte/documentacion/storage_solo_produccion.md`.

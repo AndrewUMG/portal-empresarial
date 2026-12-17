@@ -271,15 +271,26 @@ export async function mostrarConfig(cont) {
     const p = datos.parametros;
     const numeros = [['dias_cierre_automatico', 'Cerrar solo si no responden en (días hábiles)'], ['dias_reapertura', 'Permitir reabrir durante (días)'], ['porcentaje_por_vencer', 'Avisar «por vencer» cuando falte (%)']]
       .map(([clave, texto]) => [clave, linea(texto, { tipo: 'number', modo: 'numeric', valor: String(p[clave]) })]);
+    const meses = linea('Conservar archivos (meses)', { tipo: 'number', modo: 'numeric', valor: String(p.meses_retencion_archivos) });
     const grupo = (lista) => lista.map(([clave, texto]) => [clave, casilla(texto, Boolean(p[clave]))]);
     const aIT = grupo([['aviso_nuevos', 'Ticket nuevo'], ['aviso_sin_tomar', 'Nadie lo tomó a tiempo: avisar a quien coordina'], ['aviso_plazos', 'Plazo por vencer y vencido'], ['aviso_resumen', 'Resumen diario a las 8:00']]);
     const alSolicitante = grupo([['aviso_tomado', 'Alguien tomó su ticket'], ['aviso_visita', 'Visita programada o cambiada'], ['aviso_respuestas', 'Respuesta de IT y ticket resuelto']]);
+    const enviar = async () => aplicar(await api.guardarConfig('reglas', {
+      ...Object.fromEntries([...numeros, ['meses_retencion_archivos', meses]].map(([k, c]) => [k, c.valor()])),
+      ...Object.fromEntries([...aIT, ...alSolicitante].map(([k, c]) => [k, c.valor() ? 1 : 0]))
+    }));
     const guardar = boton('Guardar cambios', async () => {
       guardar.disabled = true;
-      await hacer(async () => aplicar(await api.guardarConfig('reglas', {
-        ...Object.fromEntries(numeros.map(([k, c]) => [k, c.valor()])),
-        ...Object.fromEntries([...aIT, ...alSolicitante].map(([k, c]) => [k, c.valor() ? 1 : 0]))
-      })));
+      await hacer(async () => {
+        const anterior = p.meses_retencion_archivos;
+        const nuevo = Number(meses.valor());
+        // Acortar el plazo borra archivos sin vuelta atrás: primero se dice cuántos.
+        if (nuevo > 0 && (!anterior || nuevo < anterior)) {
+          const { archivos, tickets } = await api.vistaPreviaRetencion(meses.valor());
+          if (archivos) return confirmarPlazo(nuevo, anterior, archivos, tickets, enviar);
+        }
+        await enviar();
+      });
       guardar.disabled = false;
     });
     const f = datos.feriados;
@@ -289,9 +300,25 @@ export async function mostrarConfig(cont) {
         h('section', { class: 'tkt-card' }, h('h2', { text: 'Cierre y reapertura' }), numeros.map(n => n[1].el)),
         h('section', { class: 'tkt-card' }, h('h2', { text: 'Avisos' }),
           h('h3', { text: 'A IT' }), aIT.map(a => a[1].el), h('h3', { text: 'A quien reportó' }), alSolicitante.map(a => a[1].el))),
+      h('section', { class: 'tkt-card tkt-conf-retencion' }, h('h2', { text: 'Conservación de archivos' }),
+        h('div', { class: 'tkt-conf-meses' }, meses.el),
+        h('p', { class: 'tkt-tenue', text: 'Cuenta desde que el ticket se cierra o se anula. Escribe 0 para conservar siempre.' }),
+        h('p', { text: 'Se eliminan: fotos y adjuntos del reporte, de los avances y de los comentarios.' }),
+        h('p', { text: 'Se conservan siempre: firma de conformidad, orden firmada en papel y el registro completo del ticket.' })),
       nota('Horario y feriados: se usa el calendario del portal (lun–vie 8:00–18:00, sáb 8:00–12:00).'),
       f.total < 8 ? nota(`Para ${f.anio} hay ${f.total === 1 ? 'un feriado cargado' : `${f.total} feriados cargados`} en días de trabajo. Si faltan, los plazos corren en días de asueto.`, 'atencion') : null
     ];
+  }
+
+  function confirmarPlazo(nuevo, anterior, archivos, tickets, guardar) {
+    const unidad = nuevo === 1 ? 'mes' : 'meses';
+    abrirHoja({
+      titulo: anterior ? `¿Reducir el plazo a ${nuevo} ${unidad}?` : `¿Eliminar archivos de más de ${nuevo} ${unidad}?`,
+      contenido: h('div', { class: 'tkt-formulario-hoja' },
+        h('p', { text: `En la próxima limpieza se eliminarán ${archivos} ${archivos === 1 ? 'archivo' : 'archivos'} de ${tickets} ${tickets === 1 ? 'ticket cerrado o anulado' : 'tickets cerrados o anulados'}.` }),
+        nota('El registro se conserva, pero los archivos no se podrán recuperar.', 'atencion')),
+      acciones: [{ texto: `Sí, guardar ${nuevo} ${unidad}`, tipo: 'peligro', textoOcupado: 'Guardando…', alHacerClic: guardar }]
+    });
   }
 
   /* ---------- Permisos (solo lectura) ---------- */

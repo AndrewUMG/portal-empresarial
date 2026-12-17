@@ -7,6 +7,7 @@ const calendarioService = require('../../../core/calendario/calendarioService');
 const catalogo = require('../repositories/catalogoRepository');
 const config = require('../repositories/configRepository');
 const equipoRepository = require('../repositories/equipoRepository');
+const retencion = require('../repositories/retencionRepository');
 const alcance = require('./alcanceService');
 const parametros = require('../parametros');
 const reglas = require('../reglas');
@@ -217,6 +218,17 @@ class ConfigService {
     }
     await config.quitarDeLista(actual.id);
     return this.todo(usuario);
+  }
+
+  // Cuántos archivos se eliminarían hoy con ese plazo: se muestra antes de reducirlo.
+  async vistaPreviaRetencion(usuario, valor) {
+    await this._configura(usuario);
+    const def = parametros.PARAMETROS.find(p => p.clave === 'meses_retencion_archivos');
+    const meses = Number(valor);
+    if (valor === '' || !Number.isInteger(meses) || meses < def.min || meses > def.max) {
+      throw new ErrorDeNegocio(`«${def.etiqueta}» va de ${def.min} a ${def.max}.`, 400);
+    }
+    return meses ? retencion.contarVencidos(meses, reglas.ahora()) : { archivos: 0, tickets: 0 };
   }
 
   async guardarReglas(usuario, datos) {

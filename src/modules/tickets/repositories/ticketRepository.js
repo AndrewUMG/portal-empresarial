@@ -181,7 +181,8 @@ class TicketRepository {
 
   archivos(ticketId, conInternos) {
     return db.query(
-      `SELECT f.id, f.evento_id, f.etapa, f.url, f.nombre, f.creado_en FROM ticket_archivos f
+      `SELECT f.id, f.evento_id, f.etapa, f.url, f.nombre, f.creado_en, f.purgado_en, u.nombre AS subido_por FROM ticket_archivos f
+       LEFT JOIN usuarios u ON u.id = f.subido_por
        LEFT JOIN ticket_eventos e ON e.id = f.evento_id
        WHERE f.ticket_id = ? ${conInternos ? '' : 'AND COALESCE(e.interno, 0) = 0'} ORDER BY f.id`, [ticketId], 'tickets:archivos');
   }
