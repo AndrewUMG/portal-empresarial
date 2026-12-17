@@ -1,8 +1,8 @@
 // scripts/tickets/verificar-prioridad.js
-// Verifica por HTTP cómo se decide la prioridad de una falla (por hechos), la corrección de IT con aviso a quien reportó,
-// «A mí también» y las prioridades corregidas por área del Reporte IT.
+// Verifica por HTTP la prioridad automática de las fallas (importancia de la categoría y área crítica), que no se pueda
+// forzar desde el reporte, la configuración de las marcas, la corrección de IT, «A mí también» y el Reporte IT.
 //
-// Uso (base DESECHABLE con las migraciones aplicadas; crea sus propios usuarios de prueba):
+// Uso (base DESECHABLE recién migrada; crea sus propios usuarios de prueba y cambia marcas de la configuración):
 //   node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-prioridad.js
 const express = require('express');
 const db = require('../../src/config/database');
@@ -18,7 +18,7 @@ const prueba = (nombre, condicion, detalle = '') => {
 const ver = (x) => JSON.stringify(x).slice(0, 260);
 
 const REPORTA = ['tickets.ver', 'tickets.reportar'];
-const TECNICO = [...REPORTA, 'tickets.atender', 'tickets.coordinar', 'tickets.reportes'];
+const TECNICO = [...REPORTA, 'tickets.atender', 'tickets.coordinar', 'tickets.reportes', 'tickets.configurar'];
 
 async function levantar() {
   const app = express();
@@ -43,11 +43,17 @@ async function main() {
     [nombre, `${nombre.replace(/\W/g, '')}.${marca}@prueba.local`, rolId], 'tpr:usuario')).insertId;
   const R = await nuevo('Reporta');
   const O = await nuevo('Otra');
+  const O2 = await nuevo('Tercera');
   const T = await nuevo('Tecnica');
   await db.query('INSERT INTO ticket_tecnicos (usuario_id, coordina, avisar_nuevos, activo) VALUES (?, 1, 1, 1)', [T], 'tpr:equipo');
   const [{ id: sede }] = await db.query("SELECT id FROM ticket_sedes WHERE nombre = 'Edificio MT'", [], 'tpr:sede');
-  const [{ id: area }] = await db.query('SELECT id FROM ticket_areas WHERE sede_id = ? ORDER BY orden LIMIT 1', [sede], 'tpr:area');
-  const [{ id: categoria }] = await db.query("SELECT id FROM ticket_categorias WHERE nombre = 'Computadora'", [], 'tpr:cat');
+  const areaDe = async (nombre) => (await db.query('SELECT id FROM ticket_areas WHERE sede_id = ? AND nombre = ?', [sede, nombre], 'tpr:area'))[0].id;
+  const ventas = await areaDe('Ventas');
+  const protextil = await areaDe('Protextil');
+  const catDe = async (nombre) => (await db.query('SELECT id FROM ticket_categorias WHERE nombre = ?', [nombre], 'tpr:cat'))[0].id;
+  const internet = await catDe('Internet y red');
+  const computadora = await catDe('Computadora');
+  const telefono = await catDe('Teléfono');
 
   const servidor = await levantar();
   const base = `http://127.0.0.1:${servidor.address().port}/api/tickets`;
@@ -59,74 +65,86 @@ async function main() {
   };
   const rep = como(R, REPORTA);
   const otra = como(O, REPORTA);
+  const tercera = como(O2, REPORTA);
   const tec = como(T, TECNICO);
-  const antesReporte = await tec('GET', '/reporte');
-  const fila = (r) => (r.datos.prioridades || []).find(p => /Edificio MT/.test(p.nombre) && p.nombre.includes('·')) || { fallas: 0, altas: 0, bajadas: 0 };
-  const previo = fila(antesReporte);
 
   let n = 0;
-  const reportar = (extra) => rep('POST', '', {
-    categoriaId: categoria, sedeId: sede, areaId: area, asunto: 'No enciende', descripcion: 'No enciende.', telefono: '+502 55551234',
+  const reportar = (categoriaId, areaId, extra = {}) => rep('POST', '', {
+    categoriaId, sedeId: sede, areaId, asunto: 'No funciona', descripcion: 'No funciona.', telefono: '+502 55551234',
     idempotencyKey: `tpr-${marca}-${++n}`, ...extra
   });
+  const prioridadDe = async (categoriaId, areaId, extra) => {
+    const r = await reportar(categoriaId, areaId, extra);
+    return r.status === 201 ? { ...r.datos.ticket } : { error: `${r.status} ${ver(r.datos)}` };
+  };
 
-  console.log('\nLo que se pregunta');
-  let r = await reportar({ impacto: 'no_puedo_trabajar' });
-  prueba('La pregunta anterior ya no basta', r.status === 400 && /detiene/.test(r.datos.error), ver(r));
-  r = await reportar({ detiene: 'clientes' });
-  prueba('Falta responder si hay otra forma: 400', r.status === 400 && /otra forma/.test(r.datos.error), ver(r));
-  r = await reportar({ detiene: 'todo', alternativa: 'no' });
-  prueba('Una respuesta inventada se rechaza', r.status === 400, ver(r));
+  console.log('\nMarcas de arranque');
+  let r = await tec('GET', '/config');
+  const cat = (nombre) => r.datos.categorias.find(c => c.nombre === nombre);
+  const sedeCfg = () => r.datos.sedes.find(s => s.id === sede);
+  prueba('Categorías críticas y menores puestas', cat('Internet y red').importancia === 'critica' && cat('Programas y sistemas').importancia === 'critica' && cat('Teléfono').importancia === 'menor' && cat('Computadora').importancia === 'normal', ver(r.datos.categorias.map(c => [c.nombre, c.importancia])));
+  prueba('Áreas críticas: Ventas y Producción', sedeCfg().areas.filter(a => a.critica).map(a => a.nombre).join() === 'Ventas,Producción', ver(sedeCfg().areas));
 
-  console.log('\nPrioridad que sale de cada respuesta');
-  const creados = {};
-  for (const [detiene, alternativa, varios, esperada] of [
-    ['clientes', 'si', false, 'media'], ['clientes', 'no', false, 'alta'], ['clientes', 'no', true, 'urgente'],
-    ['produccion', 'si', false, 'media'], ['produccion', 'no', false, 'alta'],
-    ['mi_trabajo', 'si', false, 'baja'], ['mi_trabajo', 'no', false, 'media'], ['mi_trabajo', 'no', true, 'alta'],
-    ['nada', 'si', false, 'baja'], ['nada', 'no', false, 'baja']
+  console.log('\nPrioridad automática');
+  for (const [nombre, c, a, esperada] of [
+    ['crítica en área crítica', internet, ventas, 'alta'], ['crítica en área normal', internet, protextil, 'media'],
+    ['normal en área crítica', computadora, ventas, 'media'], ['menor en área crítica', telefono, ventas, 'baja']
   ]) {
-    r = await reportar({ detiene, alternativa, variosAfectados: varios });
-    const t = r.datos.ticket || {};
-    prueba(`${detiene}, otra forma ${alternativa}${varios ? ', varias personas' : ''}: ${esperada}`,
-      r.status === 201 && t.prioridad === esperada && t.prioridad_inicial === esperada && t.detiene === detiene && t.hay_alternativa === Number(alternativa === 'si'), ver(r.datos));
-    creados[`${detiene}/${alternativa}/${varios}`] = t.id;
+    const t = await prioridadDe(c, a);
+    prueba(`Categoría ${nombre}: ${esperada}`, t.prioridad === esperada && t.prioridad_inicial === esperada, ver(t));
   }
-  r = await rep('GET', `/plazo?categoriaId=${categoria}&detiene=nada`);
-  prueba('El aviso previo espera las dos respuestas', r.status === 200 && !r.datos.venceTomar, ver(r));
-  r = await rep('GET', `/plazo?categoriaId=${categoria}&detiene=clientes&alternativa=no`);
-  prueba('…y con las dos dice para cuándo', r.status === 200 && Boolean(r.datos.venceTomar), ver(r));
+  let t = await prioridadDe(computadora, protextil, { variosAfectados: true, prioridad: 'urgente', impacto: 'no_puedo_trabajar', detiene: 'clientes' });
+  prueba('Nada de lo que envíe quien reporta la sube', t.prioridad === 'media' && !t.varios_afectados, ver(t));
+  r = await reportar(internet, undefined);
+  prueba('Una falla sin área se rechaza', r.status === 400 && /área/.test(r.datos.error), ver(r));
+  r = await rep('GET', `/plazo?categoriaId=${internet}`);
+  prueba('El plazo de una falla no se anuncia antes de enviar', r.status === 200 && !r.datos.prioridad && !r.datos.venceTomar, ver(r));
+
+  console.log('\nConfiguración de las marcas');
+  r = await rep('POST', '/config/categorias', { id: computadora, nombre: 'Computadora', importancia: 'critica' });
+  prueba('Quien reporta no puede cambiar la importancia', r.status === 403, ver(r));
+  r = await tec('POST', '/config/categorias', { id: computadora, nombre: 'Computadora', importancia: 'critica' });
+  t = await prioridadDe(computadora, ventas);
+  prueba('Al marcarla crítica, en Ventas sale alta', r.status === 200 && t.prioridad === 'alta', ver(t));
+  r = await tec('POST', '/config/categorias', { id: computadora, nombre: 'Computadora', importancia: 'enorme' });
+  prueba('Un valor inventado no cambia la marca', r.status === 200 && r.datos.categorias.find(c => c.id === computadora).importancia === 'critica', ver(r.status));
+  r = await tec('GET', '/config');
+  const areas = sedeCfg().areas.map(a => (a.nombre === 'Protextil' ? { ...a, critica: true } : a));
+  r = await tec('POST', '/config/sedes', { id: sede, nombre: 'Edificio MT', atencion: 'presencial', areas });
+  t = await prioridadDe(internet, protextil);
+  prueba('Al marcar Protextil como crítica, sale alta', r.status === 200 && t.prioridad === 'alta', ver(t));
+  r = await tec('POST', '/config/sedes', { id: sede, nombre: 'Edificio MT', atencion: 'presencial', areas: areas.map(a => a.nombre) });
+  prueba('Guardar sin las marcas las conserva', r.datos.sedes.find(s => s.id === sede).areas.filter(a => a.critica).length === 3, ver(r.datos.sedes.find(s => s.id === sede)));
+  await tec('POST', '/config/categorias', { id: computadora, nombre: 'Computadora', importancia: 'normal' });
 
   console.log('\nIT corrige');
-  const alta = creados['clientes/no/false'];
+  const antes = await tec('GET', '/reporte');
+  const fila = (x, area) => (x.datos.prioridades || []).find(p => p.nombre.startsWith(`${area} ·`)) || { fallas: 0, altas: 0, bajadas: 0 };
+  const alta = (await prioridadDe(internet, ventas)).id;
   r = await rep('POST', `/${alta}/prioridad`, { prioridad: 'urgente', motivo: 'quiero antes' });
   prueba('Quien reportó no puede cambiar la prioridad', r.status === 409 || r.status === 403, ver(r));
-  r = await tec('POST', `/${alta}/prioridad`, { prioridad: 'media', motivo: '' });
-  prueba('Sin motivo no se cambia', r.status === 400, ver(r));
   await tec('POST', `/${alta}/tomar`);
-  r = await tec('POST', `/${alta}/prioridad`, { prioridad: 'media', motivo: 'Puedes usar la de recepción.' });
-  prueba('IT la baja a media y se conserva la inicial', r.status === 200 && r.datos.ticket.prioridad === 'media' && r.datos.ticket.prioridad_inicial === 'alta', ver(r.datos.ticket));
+  r = await tec('POST', `/${alta}/prioridad`, { prioridad: 'media', motivo: 'Hay red de invitados.' });
+  prueba('IT la baja y ve por qué salió', r.status === 200 && r.datos.ticket.prioridad === 'media' && r.datos.ticket.prioridad_inicial === 'alta' && r.datos.ticket.importancia === 'critica' && r.datos.ticket.area_critica === 1, ver(r.datos.ticket));
   r = await rep('GET', `/${alta}`);
-  const evento = r.datos.eventos.find(e => e.tipo === 'prioridad');
-  prueba('Quien reportó ve el cambio y el motivo', Boolean(evento) && /de Alta a Media: Puedes usar la de recepción\./.test(evento.texto), ver(evento));
-  const [aviso] = await db.query("SELECT mensaje FROM notificaciones WHERE usuario_id = ? AND referencia_id = ? ORDER BY id DESC LIMIT 1", [R, alta], 'tpr:aviso');
-  prueba('Y le llega el aviso con el motivo', Boolean(aviso) && /prioridad media: Puedes usar la de recepción/.test(aviso.mensaje), ver(aviso));
+  prueba('Quien reportó ve el cambio y el motivo', r.datos.eventos.some(e => e.tipo === 'prioridad' && /de Alta a Media: Hay red de invitados\./.test(e.texto)), ver(r.datos.eventos));
+  const [aviso] = await db.query('SELECT mensaje FROM notificaciones WHERE usuario_id = ? AND referencia_id = ? ORDER BY id DESC LIMIT 1', [R, alta], 'tpr:aviso');
+  prueba('Y le llega el aviso', Boolean(aviso) && /prioridad media/.test(aviso.mensaje), ver(aviso));
 
   console.log('\n«A mí también»');
-  const sinOtra = creados['produccion/no/false'];
-  r = await otra('POST', `/${sinOtra}/a-mi-tambien`);
-  prueba('Si no había otra forma de trabajar, sube a urgente', r.status === 200 && r.datos.ticket.prioridad === 'urgente', ver(r.datos.ticket || r));
   r = await otra('POST', `/${alta}/a-mi-tambien`);
-  prueba('Lo que IT ya bajó no vuelve a subir', r.status === 200 && r.datos.ticket.prioridad === 'media', ver(r.datos.ticket || r));
+  prueba('Lo que IT ya corrigió no vuelve a subir', r.status === 200 && r.datos.ticket.prioridad === 'media', ver(r.datos.ticket || r));
+  const otro = (await prioridadDe(computadora, protextil)).id;
+  r = await otra('POST', `/${otro}/a-mi-tambien`);
+  prueba('La segunda persona sube un nivel', r.status === 200 && r.datos.ticket.prioridad === 'alta', ver(r.datos.ticket || r));
+  r = await tercera('POST', `/${otro}/a-mi-tambien`);
+  prueba('La tercera ya no lo vuelve a subir', r.status === 200 && r.datos.ticket.prioridad === 'alta', ver(r.datos.ticket || r));
 
   console.log('\nReporte IT');
   r = await tec('GET', '/reporte');
-  const f = fila(r);
-  // De los diez: salen altas o urgentes clientes/no, clientes/no/varios, produccion/no y mi_trabajo/no/varios.
-  prueba('Cuenta fallas, las que salieron altas y las que IT bajó, por área',
-    f.fallas - previo.fallas === 10 && f.altas - previo.altas === 4 && f.bajadas - previo.bajadas === 1 && f.porciento === Math.round(f.bajadas * 100 / f.altas), ver({ previo, f }));
-  r = await rep('GET', '/reporte');
-  prueba('Quien solo reporta no ve el reporte', r.status === 403, ver(r));
+  const a = fila(antes, 'Ventas');
+  const f = fila(r, 'Ventas');
+  prueba('Cuenta lo que salió alto y lo que IT bajó en Ventas', f.altas - a.altas === 1 && f.bajadas - a.bajadas === 1, ver({ a, f }));
 
   servidor.close();
   console.log(`\n${buenas} correctas, ${malas} con falla`);

@@ -522,16 +522,16 @@ class FlujoService {
     const ticket = await tickets.obtener(id);
     if (!ticket || !(await tickets.admiteAfectados(id))) throw noExiste();
     if (ticket.solicitante_id !== usuario.id && !(await tickets.esAfectado(id, usuario.id))) {
-      // Solo sube a urgente quien no puede trabajar de ninguna otra forma (`impacto`: tickets anteriores).
-      const subir = ticket.prioridad === 'alta' && (ticket.hay_alternativa === 0 || ticket.impacto === 'no_puedo_trabajar');
+      // La segunda persona sube un nivel, salvo que IT ya haya corregido la prioridad.
       const cfg = await calendarioService.cargar();
-      const urgente = subir ? (await catalogo.prioridades()).find(p => p.codigo === 'urgente') : null;
-      const nuevos = urgente ? await this._plazosCon(cfg, ticket, { tipo: 'falla' }, urgente) : null;
+      const subir = !ticket.varios_afectados && ticket.prioridad === ticket.prioridad_inicial && ticket.prioridad !== 'urgente';
+      const nueva = subir ? (await catalogo.prioridades()).find(p => p.codigo === reglas.subirNivel(ticket.prioridad)) : null;
+      const nuevos = nueva ? await this._plazosCon(cfg, ticket, { tipo: 'falla' }, nueva) : null;
       await db.transaccion(async (tx) => {
         await tickets.agregarAfectado(tx, id, usuario.id);
         const campos = { varios_afectados: 1 };
         if (nuevos) {
-          Object.assign(campos, { prioridad: 'urgente', vence_tomar: nuevos.venceTomar, vence_resolver: nuevos.venceResolver });
+          Object.assign(campos, { prioridad: nueva.codigo, vence_tomar: nuevos.venceTomar, vence_resolver: nuevos.venceResolver });
           if (ticket.estado === ESTADO.EN_ESPERA) campos.minutos_restantes = nuevos.minutosRestantes;
         }
         await tickets.actualizarSi(tx, id, { estado: ticket.estado, tecnicoId: ticket.tecnico_id }, campos);
@@ -539,8 +539,8 @@ class FlujoService {
       });
       await avisos.cambio({
         ticketId: id, actorId: usuario.id, tipo: 'ticket_comentario', involucrados: [usuario.id],
-        destinatarios: ticket.tecnico_id ? [ticket.tecnico_id] : await avisos.equipoParaNuevo(urgente ? 'urgente' : ticket.prioridad),
-        nivel: urgente ? 'alerta' : 'info', mensaje: `${ticket.correlativo} afecta a más personas${urgente ? ' y subió a URGENTE' : ''}.`
+        destinatarios: ticket.tecnico_id ? [ticket.tecnico_id] : await avisos.equipoParaNuevo(nueva ? nueva.codigo : ticket.prioridad),
+        nivel: nueva && nueva.codigo === 'urgente' ? 'alerta' : 'info', mensaje: `${ticket.correlativo} afecta a más personas${nueva ? ` y subió a ${nueva.nombre.toUpperCase()}` : ''}.`
       });
     }
     return ticketService.detalle(usuario, id);

@@ -869,10 +869,8 @@ button.tkt-kpi { display: flex; flex-direction: column; align-items: flex-start;
   .tkt-aviso--accion > span { flex-basis: calc(100% - 32px); }
 }
 
-/* Preguntas de una falla y corrección de prioridades */
-.tkt-campo--cuatro .tkt-opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.tkt-campo--dos .tkt-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Prioridad automática */
+.tkt-critica { color: var(--color-danger); }
 .tkt-rep-subtitulo { font-size: var(--text-base); margin: 16px 0 8px; }
-@media (max-width: 768px) {
-  .tkt-campo--cuatro .tkt-opciones { grid-template-columns: minmax(0, 1fr); }
-}
+.tkt-conf-lista li:has(.tkt-casilla) { align-items: center; }
+.tkt-conf-lista .tkt-casilla { margin: 0; }

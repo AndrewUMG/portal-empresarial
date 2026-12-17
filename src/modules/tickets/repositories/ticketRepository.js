@@ -13,7 +13,7 @@ const FROM_TICKET = `FROM tickets t
   LEFT JOIN ticket_areas a ON a.id = t.area_id
   LEFT JOIN usuarios tec ON tec.id = t.tecnico_id`;
 
-const COLUMNAS = `t.*, c.nombre AS categoria, c.tipo, c.requiere_aprobacion, s.nombre AS sede, s.atencion, a.nombre AS area,
+const COLUMNAS = `t.*, c.nombre AS categoria, c.tipo, c.requiere_aprobacion, s.nombre AS sede, s.atencion, a.nombre AS area, a.critica AS area_critica, c.importancia,
   tec.nombre AS tecnico,
   (SELECT COUNT(*) FROM ticket_afectados f WHERE f.ticket_id = t.id) AS afectados,
   (SELECT v.programada_para FROM ticket_visitas v WHERE v.ticket_id = t.id AND v.situacion = 'programada' ORDER BY v.id DESC LIMIT 1) AS visita`;

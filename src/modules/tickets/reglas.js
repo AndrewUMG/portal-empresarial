@@ -45,14 +45,14 @@ const ACCIONES = Object.freeze({
 const permite = (accion, relacion, estado) => Boolean(ACCIONES[accion] && ACCIONES[accion].desde.includes(estado) && ACCIONES[accion].puede(relacion, estado));
 const accionesPosibles = (relacion, estado) => Object.keys(ACCIONES).filter(accion => permite(accion, relacion, estado));
 
-// Sale de hechos y no de lo que la persona considera urgente; si afecta a varias, sube un nivel.
-function prioridadDeFalla(detiene, hayAlternativa, variosAfectados) {
-  const niveles = ['baja', 'media', 'alta', 'urgente'];
-  let nivel = 0;
-  if (detiene === 'clientes' || detiene === 'produccion') nivel = hayAlternativa ? 1 : 2;
-  else if (detiene === 'mi_trabajo') nivel = hayAlternativa ? 0 : 1;
-  return niveles[nivel + (variosAfectados ? 1 : 0)];
+// Se calcula sola, sin preguntar nada a quien reporta, para que no se pueda forzar.
+function prioridadDeFalla(importancia, areaCritica) {
+  if (importancia === 'menor') return 'baja';
+  return importancia === 'critica' && areaCritica ? 'alta' : 'media';
 }
+
+const NIVELES = ['baja', 'media', 'alta', 'urgente'];
+const subirNivel = (prioridad) => NIVELES[Math.min(NIVELES.indexOf(prioridad) + 1, NIVELES.length - 1)];
 
 const texto = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const ahora = () => texto(calendario.ahoraUTC6().getTime());
@@ -151,6 +151,6 @@ const finDeReapertura = (cerradoEn, dias) => texto(aMs(cerradoEn) + dias * MS_DI
 const dentroDeReapertura = (momento, cerradoEn, dias) => Boolean(cerradoEn) && aMs(momento) - aMs(cerradoEn) <= dias * MS_DIA;
 
 module.exports = {
-  ACCIONES, permite, accionesPosibles, prioridadDeFalla, ahora, aMs, plazos, sumarMinutos, minutosAlDetener, reanudarPlazo, conPausas,
+  ACCIONES, permite, accionesPosibles, prioridadDeFalla, subirNivel, ahora, aMs, plazos, sumarMinutos, minutosAlDetener, reanudarPlazo, conPausas,
   semaforo, errorDeVisita, horarioDe, venceConfirmacion, finDeReapertura, dentroDeReapertura, finDelDiaHabil, minutosEntre, esDiaLaboral
 };
