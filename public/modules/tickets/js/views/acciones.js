@@ -117,11 +117,21 @@ export function registrarTrabajo(t, listo) {
   });
 }
 
+const PESO = { critica: 'es crítica', normal: 'es normal', menor: 'es menor' };
+
+// Con las marcas de hoy: si cambiaron en Configuración, puede no coincidir con las del día del reporte.
+function porQue(t) {
+  if (t.tipo !== 'falla' || !t.prioridad_inicial) return '';
+  const area = t.area_critica ? ` y ${t.area} es un área crítica` : '';
+  return `Salió ${PRIORIDAD[t.prioridad_inicial].toLowerCase()} porque «${t.categoria}» ${PESO[t.importancia]}${area}. `;
+}
+
 export function prioridad(t, nueva, listo) {
   const nivel = opciones('Prioridad', state.catalogo.prioridades.filter(p => p.codigo !== t.prioridad)
     .map(p => ({ valor: p.codigo, texto: p.nombre, detalle: `resolver en ${p.minutos_resolver / 60} h` })), { valor: nueva, obligatorio: true, columna: true });
   const motivo = area('Motivo', { obligatorio: true, max: 500 });
-  hoja({ titulo: 'Cambiar prioridad', subtitulo: `Ahora es ${(PRIORIDAD[t.prioridad] || 'sin definir').toLowerCase()}. El plazo se recalcula desde que se reportó.`, boton: 'Cambiar', contenido: [nivel.el, motivo.el], campos: [[nivel, 'Elige la prioridad.'], [motivo, 'Escribe por qué cambia.']], enviar: () => api.accion(t.id, 'prioridad', { prioridad: nivel.valor(), motivo: motivo.valor() }), listo });
+  const aviso = nota(`${t.solicitante_nombre} recibirá un aviso con este motivo.`);
+  hoja({ titulo: 'Cambiar prioridad', subtitulo: `${porQue(t)}Ahora es ${(PRIORIDAD[t.prioridad] || 'sin definir').toLowerCase()}. El plazo se recalcula desde que se reportó.`, boton: 'Cambiar', contenido: [nivel.el, motivo.el, t.solicitante_id ? aviso : null], campos: [[nivel, 'Elige la prioridad.'], [motivo, 'Escribe por qué cambia.']], enviar: () => api.accion(t.id, 'prioridad', { prioridad: nivel.valor(), motivo: motivo.valor() }), listo });
 }
 
 export function programarVisita(t, listo) {

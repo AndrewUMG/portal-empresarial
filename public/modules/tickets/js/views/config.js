@@ -138,7 +138,8 @@ export async function mostrarConfig(cont) {
     const unidad = c.plazo_unidad === 'dias' ? (c.plazo_cantidad === 1 ? 'día hábil' : 'días hábiles') : (c.plazo_cantidad === 1 ? 'hora hábil' : 'horas hábiles');
     return `${c.plazo_cantidad} ${unidad}`;
   };
-  const prioridadDe = (c) => (c.tipo === 'falla' ? 'Según afecte' : (NOMBRE_PRIORIDAD[c.prioridad] || '—'));
+  const IMPORTANCIA = { critica: 'Crítica', normal: 'Normal', menor: 'Menor' };
+  const prioridadDe = (c) => (c.tipo === 'falla' ? IMPORTANCIA[c.importancia] : (NOMBRE_PRIORIDAD[c.prioridad] || '—'));
 
   function editarCategoria(c) {
     const nombre = linea('Nombre', { obligatorio: true, max: 80, valor: c ? c.nombre : '' });
@@ -149,7 +150,8 @@ export async function mostrarConfig(cont) {
     const aprobacion = casilla('Requiere aprobación de gerencia', Boolean(c && c.requiere_aprobacion));
     const visible = casilla('Visible al reportar', c ? Boolean(c.activo) : true);
     const solicitud = h('div', {}, prioridad.el, h('div', { class: 'tkt-conf-par' }, cantidad.el, unidad.el), aprobacion.el);
-    const falla = nota('En una falla, la prioridad sale de cuánto afecta y el plazo de esa prioridad.');
+    const importancia = select('Importancia', Object.entries(IMPORTANCIA).map(([valor, texto]) => ({ valor, texto })), { vacio: null, valor: (c && c.importancia) || 'normal' });
+    const falla = h('div', {}, importancia.el, nota('La prioridad se calcula sola: una categoría crítica en un área crítica sale alta, una menor sale baja y el resto media.'));
     const esSolicitud = () => (c ? c.tipo : tipo.valor()) === 'solicitud';
     const ajustar = () => { solicitud.hidden = !esSolicitud(); falla.hidden = esSolicitud(); };
     if (tipo) tipo.control.addEventListener('change', ajustar);
@@ -157,7 +159,7 @@ export async function mostrarConfig(cont) {
     hoja(c ? `Editar «${c.nombre}»` : 'Nueva categoría', [nombre.el, tipo && tipo.el, solicitud, falla, visible.el], 'Guardar', async () => {
       if (!validar([[nombre, 'Escribe el nombre.']])) return false;
       aplicar(await api.guardarConfig('categorias', {
-        id: c ? c.id : null, nombre: nombre.valor(), tipo: tipo ? tipo.valor() : c.tipo, prioridad: prioridad.valor(),
+        id: c ? c.id : null, nombre: nombre.valor(), tipo: tipo ? tipo.valor() : c.tipo, prioridad: prioridad.valor(), importancia: importancia.valor(),
         plazoCantidad: cantidad.valor(), plazoUnidad: unidad.valor(), requiereAprobacion: aprobacion.valor(), activo: visible.valor()
       }));
       return true;
@@ -179,8 +181,8 @@ export async function mostrarConfig(cont) {
     const aprueba = (c) => (c.requiere_aprobacion ? 'Gerencia' : 'No');
     return [
       barra(`${datos.categorias.filter(c => c.activo).length} visibles al reportar`, boton('Nueva categoría', () => editarCategoria(null))),
-      tabla('Categorías', [['Categoría', c => h('strong', { text: c.nombre })], ['Tipo', c => mayuscula(c.tipo)], ['Prioridad por defecto', prioridadDe], ['Plazo', plazoDe], ['Aprobación', aprueba], ['Estado', c => estado(c.activo)]], datos.categorias,
-        { acciones: c => [boton('Editar', () => editarCategoria(c), false)], tarjeta: c => [doble(c.nombre, `${mayuscula(c.tipo)} · ${plazoDe(c)}${c.requiere_aprobacion ? ' · Aprueba gerencia' : ''}`), estado(c.activo)] }),
+      tabla('Categorías', [['Categoría', c => h('strong', { text: c.nombre })], ['Tipo', c => mayuscula(c.tipo)], ['Importancia o prioridad', prioridadDe], ['Plazo', plazoDe], ['Aprobación', aprueba], ['Estado', c => estado(c.activo)]], datos.categorias,
+        { acciones: c => [boton('Editar', () => editarCategoria(c), false)], tarjeta: c => [doble(c.nombre, `${mayuscula(c.tipo)} · ${prioridadDe(c)} · ${plazoDe(c)}${c.requiere_aprobacion ? ' · Aprueba gerencia' : ''}`), estado(c.activo)] }),
       h('p', { class: 'tkt-tenue', text: 'Las fallas de impresoras se siguen reportando en Incidencias.' }),
       h('section', { class: 'tkt-card' }, h('h2', { text: 'Plazos por prioridad' }),
         h('ul', { class: 'tkt-conf-lista' }, datos.prioridades.map(p => h('li', {}, h('span', { text: NOMBRE_PRIORIDAD[p.codigo] }), h('span', { class: 'tkt-tenue', text: `Tomar en ${horas(p.minutos_tomar)} · resolver en ${horas(p.minutos_resolver)}` })))),
@@ -192,18 +194,24 @@ export async function mostrarConfig(cont) {
   let todasLasTiendas = false;
 
   function editarSede(s) {
-    const areas = s ? [...s.areas] : [];
+    const areas = s ? s.areas.map(a => ({ ...a })) : [];
+    const marcaCritica = (a) => {
+      const marca = casilla('Crítica', a.critica);
+      marca.control.setAttribute('aria-label', `${a.nombre} es un área crítica`);
+      marca.control.addEventListener('change', () => { a.critica = marca.valor(); });
+      return marca.el;
+    };
     const nombre = linea('Nombre', { obligatorio: true, max: 80, valor: s ? s.nombre : '' });
     const atencion = select('Atención', [{ valor: 'presencial', texto: 'Con visita' }, { valor: 'remota', texto: 'Remota' }], { vacio: null, valor: s ? s.atencion : 'presencial' });
     const lista = h('ul', { class: 'tkt-conf-lista' });
     const nueva = linea('Nueva área', { max: 80 });
     const activa_ = casilla('Sede activa', s ? Boolean(s.activo) : true);
     const dibujar = () => montar(lista, areas.length
-      ? areas.map((a, i) => h('li', {}, h('span', { text: a }), botonIcono('close-outline', `Quitar ${a}`, () => { areas.splice(i, 1); dibujar(); })))
+      ? areas.map((a, i) => h('li', {}, h('span', { text: a.nombre }), marcaCritica(a), botonIcono('close-outline', `Quitar ${a.nombre}`, () => { areas.splice(i, 1); dibujar(); })))
       : h('li', {}, h('span', { class: 'tkt-tenue', text: 'Sin áreas.' })));
     const agregar = () => {
       const valor = nueva.valor();
-      if (valor && !areas.some(a => a.toLowerCase() === valor.toLowerCase())) areas.push(valor);
+      if (valor && !areas.some(a => a.nombre.toLowerCase() === valor.toLowerCase())) areas.push({ nombre: valor, critica: false });
       nueva.poner('');
       dibujar();
     };
@@ -225,7 +233,7 @@ export async function mostrarConfig(cont) {
     tienda.control.addEventListener('change', () => { atencion.poner(tienda.valor() ? 'remota' : 'presencial'); });
     hoja('Agregar sede', [tienda.el, nombre.el, atencion.el, area.el], 'Agregar', async () => {
       if (!validar([[nombre, 'Escribe el nombre o elige una tienda.', Boolean(nombre.valor() || tienda.valor())]])) return false;
-      aplicar(await api.guardarConfig('sedes', { tiendaId: tienda.valor(), nombre: nombre.valor(), atencion: atencion.valor(), areas: area.valor() ? [area.valor()] : [] }), 'Sede agregada.');
+      aplicar(await api.guardarConfig('sedes', { tiendaId: tienda.valor(), nombre: nombre.valor(), atencion: atencion.valor(), areas: area.valor() ? [{ nombre: area.valor(), critica: false }] : [] }), 'Sede agregada.');
       return true;
     });
   }
@@ -235,13 +243,16 @@ export async function mostrarConfig(cont) {
     const ocultas = todasLasTiendas ? 0 : Math.max(0, remotas.length - 3);
     const filas = [...datos.sedes.filter(s => s.atencion !== 'remota'), ...(ocultas ? remotas.slice(0, 3) : remotas)];
     const atencion = (s) => (s.atencion === 'remota' ? 'Remota' : 'Con visita');
-    const areas = (s) => s.areas.join(' · ') || 'Sin áreas';
+    const areasTexto = (s) => s.areas.map(a => (a.critica ? `${a.nombre} (crítica)` : a.nombre)).join(' · ') || 'Sin áreas';
+    const areas = (s) => (s.areas.length
+      ? h('span', {}, s.areas.flatMap((a, i) => [i ? ' · ' : '', h('span', { class: a.critica ? 'tkt-critica' : '', title: a.critica ? 'Área crítica' : '', text: a.nombre })]))
+      : 'Sin áreas');
     return [
       barra(`${datos.sedes.filter(s => s.activo).length} sedes activas`, boton('Agregar sede', agregarSede)),
       tabla('Sedes', [['Sede', s => h('strong', { text: s.nombre })], ['Atención', atencion], ['Áreas', areas], ['Estado', s => estado(s.activo)]], filas,
-        { acciones: s => [boton('Editar', () => editarSede(s), false)], tarjeta: s => [doble(s.nombre, `${atencion(s)} · ${areas(s)}`), estado(s.activo)] }),
+        { acciones: s => [boton('Editar', () => editarSede(s), false)], tarjeta: s => [doble(s.nombre, `${atencion(s)} · ${areasTexto(s)}`), estado(s.activo)] }),
       remotas.length > 3 ? boton(ocultas ? `Ver ${ocultas} sedes remotas más` : 'Ver menos', () => { todasLasTiendas = !todasLasTiendas; pintar(); }, false) : null,
-      h('p', { class: 'tkt-tenue', text: 'Las tiendas salen del catálogo del portal. Aquí solo se indica cómo se atienden y sus áreas.' })
+      h('p', { class: 'tkt-tenue', text: 'Las áreas en rojo son críticas: sus fallas suben de prioridad. Se marcan al editar la sede.' })
     ];
   }
 
@@ -271,15 +282,26 @@ export async function mostrarConfig(cont) {
     const p = datos.parametros;
     const numeros = [['dias_cierre_automatico', 'Cerrar solo si no responden en (días hábiles)'], ['dias_reapertura', 'Permitir reabrir durante (días)'], ['porcentaje_por_vencer', 'Avisar «por vencer» cuando falte (%)']]
       .map(([clave, texto]) => [clave, linea(texto, { tipo: 'number', modo: 'numeric', valor: String(p[clave]) })]);
+    const meses = linea('Conservar archivos (meses)', { tipo: 'number', modo: 'numeric', valor: String(p.meses_retencion_archivos) });
     const grupo = (lista) => lista.map(([clave, texto]) => [clave, casilla(texto, Boolean(p[clave]))]);
     const aIT = grupo([['aviso_nuevos', 'Ticket nuevo'], ['aviso_sin_tomar', 'Nadie lo tomó a tiempo: avisar a quien coordina'], ['aviso_plazos', 'Plazo por vencer y vencido'], ['aviso_resumen', 'Resumen diario a las 8:00']]);
     const alSolicitante = grupo([['aviso_tomado', 'Alguien tomó su ticket'], ['aviso_visita', 'Visita programada o cambiada'], ['aviso_respuestas', 'Respuesta de IT y ticket resuelto']]);
+    const enviar = async () => aplicar(await api.guardarConfig('reglas', {
+      ...Object.fromEntries([...numeros, ['meses_retencion_archivos', meses]].map(([k, c]) => [k, c.valor()])),
+      ...Object.fromEntries([...aIT, ...alSolicitante].map(([k, c]) => [k, c.valor() ? 1 : 0]))
+    }));
     const guardar = boton('Guardar cambios', async () => {
       guardar.disabled = true;
-      await hacer(async () => aplicar(await api.guardarConfig('reglas', {
-        ...Object.fromEntries(numeros.map(([k, c]) => [k, c.valor()])),
-        ...Object.fromEntries([...aIT, ...alSolicitante].map(([k, c]) => [k, c.valor() ? 1 : 0]))
-      })));
+      await hacer(async () => {
+        const anterior = p.meses_retencion_archivos;
+        const nuevo = Number(meses.valor());
+        // Acortar el plazo borra archivos sin vuelta atrás: primero se dice cuántos.
+        if (nuevo > 0 && (!anterior || nuevo < anterior)) {
+          const { archivos, tickets } = await api.vistaPreviaRetencion(meses.valor());
+          if (archivos) return confirmarPlazo(nuevo, anterior, archivos, tickets, enviar);
+        }
+        await enviar();
+      });
       guardar.disabled = false;
     });
     const f = datos.feriados;
@@ -289,9 +311,25 @@ export async function mostrarConfig(cont) {
         h('section', { class: 'tkt-card' }, h('h2', { text: 'Cierre y reapertura' }), numeros.map(n => n[1].el)),
         h('section', { class: 'tkt-card' }, h('h2', { text: 'Avisos' }),
           h('h3', { text: 'A IT' }), aIT.map(a => a[1].el), h('h3', { text: 'A quien reportó' }), alSolicitante.map(a => a[1].el))),
+      h('section', { class: 'tkt-card tkt-conf-retencion' }, h('h2', { text: 'Conservación de archivos' }),
+        h('div', { class: 'tkt-conf-meses' }, meses.el),
+        h('p', { class: 'tkt-tenue', text: 'Cuenta desde que el ticket se cierra o se anula. Escribe 0 para conservar siempre.' }),
+        h('p', { text: 'Se eliminan: fotos y adjuntos del reporte, de los avances y de los comentarios.' }),
+        h('p', { text: 'Se conservan siempre: firma de conformidad, orden firmada en papel y el registro completo del ticket.' })),
       nota('Horario y feriados: se usa el calendario del portal (lun–vie 8:00–18:00, sáb 8:00–12:00).'),
       f.total < 8 ? nota(`Para ${f.anio} hay ${f.total === 1 ? 'un feriado cargado' : `${f.total} feriados cargados`} en días de trabajo. Si faltan, los plazos corren en días de asueto.`, 'atencion') : null
     ];
+  }
+
+  function confirmarPlazo(nuevo, anterior, archivos, tickets, guardar) {
+    const unidad = nuevo === 1 ? 'mes' : 'meses';
+    abrirHoja({
+      titulo: anterior ? `¿Reducir el plazo a ${nuevo} ${unidad}?` : `¿Eliminar archivos de más de ${nuevo} ${unidad}?`,
+      contenido: h('div', { class: 'tkt-formulario-hoja' },
+        h('p', { text: `En la próxima limpieza se eliminarán ${archivos} ${archivos === 1 ? 'archivo' : 'archivos'} de ${tickets} ${tickets === 1 ? 'ticket cerrado o anulado' : 'tickets cerrados o anulados'}.` }),
+        nota('El registro se conserva, pero los archivos no se podrán recuperar.', 'atencion')),
+      acciones: [{ texto: `Sí, guardar ${nuevo} ${unidad}`, tipo: 'peligro', textoOcupado: 'Guardando…', alHacerClic: guardar }]
+    });
   }
 
   /* ---------- Permisos (solo lectura) ---------- */

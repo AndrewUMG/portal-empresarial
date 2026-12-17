@@ -29,6 +29,7 @@ const viaticosRoutes = require('./modules/viaticos/routes');
 const incidenciasRoutes = require('./modules/incidencias/routes');
 const ticketsRoutes = require('./modules/tickets/routes');
 const ticketsCierreWatcher = require('./modules/tickets/cierreWatcher');
+const ticketsRetencionWatcher = require('./modules/tickets/retencionWatcher');
 const tiemposRoutes = require('./modules/tiempos/routes');
 const proyectosRoutes = require('./modules/proyectos/routes');
 const pantallasRoutes = require('./modules/pantallas/routes');
@@ -175,6 +176,7 @@ rechazoViaticosWatcher.iniciar();
 retencionArchivosWatcher.iniciar();
 retencionFotosIncidenciasWatcher.iniciar();
 ticketsCierreWatcher.iniciar();
+ticketsRetencionWatcher.iniciar();
 proyectosWatcher.iniciar();
 notificacionLimpieza.iniciar();
 

@@ -13,7 +13,7 @@ const FROM_TICKET = `FROM tickets t
   LEFT JOIN ticket_areas a ON a.id = t.area_id
   LEFT JOIN usuarios tec ON tec.id = t.tecnico_id`;
 
-const COLUMNAS = `t.*, c.nombre AS categoria, c.tipo, c.requiere_aprobacion, s.nombre AS sede, s.atencion, a.nombre AS area,
+const COLUMNAS = `t.*, c.nombre AS categoria, c.tipo, c.requiere_aprobacion, s.nombre AS sede, s.atencion, a.nombre AS area, a.critica AS area_critica, c.importancia,
   tec.nombre AS tecnico,
   (SELECT COUNT(*) FROM ticket_afectados f WHERE f.ticket_id = t.id) AS afectados,
   (SELECT v.programada_para FROM ticket_visitas v WHERE v.ticket_id = t.id AND v.situacion = 'programada' ORDER BY v.id DESC LIMIT 1) AS visita`;
@@ -181,7 +181,8 @@ class TicketRepository {
 
   archivos(ticketId, conInternos) {
     return db.query(
-      `SELECT f.id, f.evento_id, f.etapa, f.url, f.nombre, f.creado_en FROM ticket_archivos f
+      `SELECT f.id, f.evento_id, f.etapa, f.url, f.nombre, f.creado_en, f.purgado_en, u.nombre AS subido_por FROM ticket_archivos f
+       LEFT JOIN usuarios u ON u.id = f.subido_por
        LEFT JOIN ticket_eventos e ON e.id = f.evento_id
        WHERE f.ticket_id = ? ${conInternos ? '' : 'AND COALESCE(e.interno, 0) = 0'} ORDER BY f.id`, [ticketId], 'tickets:archivos');
   }
