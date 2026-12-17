@@ -439,7 +439,9 @@ class FlujoService {
     return this._aplicar(usuario, id, 'prioridad', async ({ ticket, cfg }) => {
       if (!PRIORIDADES.includes(datos.prioridad) || datos.prioridad === ticket.prioridad) throw new ErrorDeNegocio('Elige otra prioridad.', 400);
       const motivo = obligatorio(datos.motivo, 500, 'Escribe por qué cambia.');
-      const fila = (await catalogo.prioridades()).find(p => p.codigo === datos.prioridad);
+      const prioridades = await catalogo.prioridades();
+      const fila = prioridades.find(p => p.codigo === datos.prioridad);
+      const antes = prioridades.find(p => p.codigo === ticket.prioridad);
       const categoria = await catalogo.categoria(ticket.categoria_id) || { tipo: ticket.tipo };
       const { venceTomar, venceResolver, minutosRestantes } = await this._plazosCon(cfg, ticket, categoria, fila);
       return {
@@ -447,7 +449,11 @@ class FlujoService {
           prioridad: fila.codigo, vence_tomar: venceTomar, vence_resolver: venceResolver,
           minutos_restantes: minutosRestantes
         },
-        eventos: [{ tipo: 'prioridad', texto: `Cambió la prioridad a ${fila.nombre}: ${motivo}`, interno: true }]
+        eventos: [{ tipo: 'prioridad', texto: `Cambió la prioridad${antes ? ` de ${antes.nombre}` : ''} a ${fila.nombre}: ${motivo}` }],
+        aviso: {
+          tipo: 'ticket_comentario', destinatarios: [ticket.solicitante_id],
+          mensaje: `${ticket.correlativo} ahora es de prioridad ${fila.nombre.toLowerCase()}: ${motivo}`
+        }
       };
     });
   }
@@ -516,7 +522,8 @@ class FlujoService {
     const ticket = await tickets.obtener(id);
     if (!ticket || !(await tickets.admiteAfectados(id))) throw noExiste();
     if (ticket.solicitante_id !== usuario.id && !(await tickets.esAfectado(id, usuario.id))) {
-      const subir = ticket.impacto === 'no_puedo_trabajar' && ticket.prioridad === 'alta';
+      // Solo sube a urgente quien no puede trabajar de ninguna otra forma (`impacto`: tickets anteriores).
+      const subir = ticket.prioridad === 'alta' && (ticket.hay_alternativa === 0 || ticket.impacto === 'no_puedo_trabajar');
       const cfg = await calendarioService.cargar();
       const urgente = subir ? (await catalogo.prioridades()).find(p => p.codigo === 'urgente') : null;
       const nuevos = urgente ? await this._plazosCon(cfg, ticket, { tipo: 'falla' }, urgente) : null;

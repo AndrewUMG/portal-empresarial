@@ -18,7 +18,8 @@ const NOMBRE_ESTADO = Object.freeze({
 const EN_MANOS_DE_IT = [ESTADO.EN_ATENCION, ESTADO.VISITA, ESTADO.EN_ESPERA];
 const ABIERTOS = [ESTADO.POR_APROBAR, ESTADO.NUEVO, ...EN_MANOS_DE_IT];
 
-const IMPACTOS = ['no_puedo_trabajar', 'a_medias', 'puede_esperar'];
+// Qué se detiene por una falla: junto con si hay otra forma de trabajar decide la prioridad.
+const DETIENE = ['clientes', 'produccion', 'mi_trabajo', 'nada'];
 const PRIORIDADES = ['urgente', 'alta', 'media', 'baja'];
 const CANALES = ['portal', 'llamada', 'mensaje', 'en_persona'];
 const MODALIDADES = ['remoto', 'presencial', 'telefono'];
@@ -29,4 +30,4 @@ const MINUTOS_PASE = 4 * 60;
 // Tiempos que se pueden registrar como apoyo.
 const MINUTOS_TRABAJO = [15, 30, 60, 120, 240];
 
-module.exports = { MINUTOS_PASE, MINUTOS_TRABAJO, PERMISO, ESTADO, NOMBRE_ESTADO, EN_MANOS_DE_IT, ABIERTOS, IMPACTOS, PRIORIDADES, CANALES, MODALIDADES, CALIFICACIONES };
+module.exports = { MINUTOS_PASE, MINUTOS_TRABAJO, PERMISO, ESTADO, NOMBRE_ESTADO, EN_MANOS_DE_IT, ABIERTOS, DETIENE, PRIORIDADES, CANALES, MODALIDADES, CALIFICACIONES };

@@ -14,14 +14,14 @@ const parametros = require('../parametros');
 const ordenPdf = require('./ordenPdfService');
 const supabaseStorage = require('../../../core/files/supabaseStorage');
 const reglas = require('../reglas');
-const { PERMISO, ESTADO, ABIERTOS, EN_MANOS_DE_IT, IMPACTOS, PRIORIDADES, CANALES, NOMBRE_ESTADO } = require('../constantes');
+const { PERMISO, ESTADO, ABIERTOS, EN_MANOS_DE_IT, DETIENE, PRIORIDADES, CANALES, NOMBRE_ESTADO } = require('../constantes');
 
 const CLAVE = /^[A-Za-z0-9_-]{8,80}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const noExiste = () => new ErrorDeNegocio('Ese ticket no existe o no puedes verlo.', 404);
 
 // Lo que no ve quien solo sigue el ticket de otra persona.
-const PRIVADOS = ['telefono', 'anydesk', 'ubicacion', 'descripcion', 'firma_url', 'firma_nombre'];
+const PRIVADOS = ['telefono', 'anydesk', 'ubicacion', 'descripcion', 'firma_url', 'firma_nombre', 'detiene', 'hay_alternativa'];
 const reservar = (t) => ({ ...t, ...Object.fromEntries(PRIVADOS.map(c => [c, null])) });
 
 const texto = (valor, max) => String(valor ?? '').trim().slice(0, max);
@@ -88,7 +88,7 @@ class TicketService {
 
     const { categoria, sede } = valores;
     const porAprobar = Boolean(categoria.requiere_aprobacion);
-    const codigo = porAprobar ? null : (categoria.tipo === 'falla' ? reglas.prioridadDeFalla(valores.impacto, valores.varios) : categoria.prioridad);
+    const codigo = porAprobar ? null : (categoria.tipo === 'falla' ? reglas.prioridadDeFalla(valores.detiene, valores.hayAlternativa, valores.varios) : categoria.prioridad);
     const prioridad = (await catalogo.prioridades()).find(p => p.codigo === codigo) || null;
     const cfg = await calendarioService.cargar();
     const ahora = reglas.ahora();
@@ -105,8 +105,8 @@ class TicketService {
         correlativo = await tickets.siguienteCorrelativo(tx, Number(ahora.slice(0, 4)));
         id = await tickets.insertar(tx, {
           correlativo, categoria_id: categoria.id, sede_id: sede.id, area_id: valores.areaId, ubicacion: valores.ubicacion,
-          asunto: valores.asunto, descripcion: valores.descripcion, impacto: valores.impacto, varios_afectados: valores.varios ? 1 : 0,
-          prioridad: codigo, estado: porAprobar ? ESTADO.POR_APROBAR : (tomar ? ESTADO.EN_ATENCION : ESTADO.NUEVO),
+          asunto: valores.asunto, descripcion: valores.descripcion, detiene: valores.detiene, hay_alternativa: valores.detiene ? Number(valores.hayAlternativa) : null, varios_afectados: valores.varios ? 1 : 0,
+          prioridad: codigo, prioridad_inicial: codigo, estado: porAprobar ? ESTADO.POR_APROBAR : (tomar ? ESTADO.EN_ATENCION : ESTADO.NUEVO),
           solicitante_id: valores.solicitanteId, solicitante_nombre: valores.solicitanteNombre, creado_por: usuario.id,
           canal: valores.canal, telefono: valores.telefono, anydesk: valores.anydesk, necesita_para: valores.necesitaPara,
           tecnico_id: tomar ? usuario.id : null, tomado_en: tomar ? ahora : null,
@@ -151,8 +151,9 @@ class TicketService {
     if (areaId && !(await catalogo.areaDeSede(areaId, sede.id))) throw new ErrorDeNegocio('Esa área no corresponde a la sede.', 400);
 
     const falla = categoria.tipo === 'falla';
-    const impacto = falla ? String(datos.impacto || '') : null;
-    if (falla && !IMPACTOS.includes(impacto)) throw new ErrorDeNegocio('Indica cuánto te afecta.', 400);
+    const detiene = falla ? String(datos.detiene || '') : null;
+    if (falla && !DETIENE.includes(detiene)) throw new ErrorDeNegocio('Indica qué se detiene.', 400);
+    if (falla && !['si', 'no'].includes(datos.alternativa)) throw new ErrorDeNegocio('Indica si puedes seguir trabajando de otra forma.', 400);
     const telefono = obligatorio(datos.telefono, 30, 'Escribe un teléfono para contactarte.');
     validarTelefono(telefono);
     const anydesk = anydeskValido(datos.anydesk);
@@ -176,7 +177,7 @@ class TicketService {
     }
 
     return {
-      categoria, sede, sedeId: sede.id, areaId, impacto, telefono, anydesk, necesitaPara, canal,
+      categoria, sede, sedeId: sede.id, areaId, detiene, hayAlternativa: datos.alternativa === 'si', telefono, anydesk, necesitaPara, canal,
       ubicacion: texto(datos.ubicacion, 160) || null,
       asunto: obligatorio(datos.asunto, 120, 'Escribe un asunto corto.'),
       descripcion: obligatorio(datos.descripcion, 4000, 'Describe lo que pasa o lo que necesitas.'),
@@ -337,8 +338,8 @@ class TicketService {
     if (!categoria) throw new ErrorDeNegocio('Esa categoría ya no está disponible.', 400);
     if (categoria.requiere_aprobacion) return { requiereAprobacion: true };
     const falla = categoria.tipo === 'falla';
-    if (falla && !IMPACTOS.includes(query.impacto)) return {};
-    const codigo = falla ? reglas.prioridadDeFalla(query.impacto, query.varios === '1') : categoria.prioridad;
+    if (falla && (!DETIENE.includes(query.detiene) || !['si', 'no'].includes(query.alternativa))) return {};
+    const codigo = falla ? reglas.prioridadDeFalla(query.detiene, query.alternativa === 'si', query.varios === '1') : categoria.prioridad;
     const prioridad = (await catalogo.prioridades()).find(p => p.codigo === codigo) || null;
     const { venceTomar, venceResolver } = reglas.plazos(await calendarioService.cargar(), reglas.ahora(), categoria, prioridad);
     return { prioridad: codigo, minutosTomar: prioridad ? prioridad.minutos_tomar : null, venceTomar, venceResolver };

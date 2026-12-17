@@ -45,9 +45,13 @@ const ACCIONES = Object.freeze({
 const permite = (accion, relacion, estado) => Boolean(ACCIONES[accion] && ACCIONES[accion].desde.includes(estado) && ACCIONES[accion].puede(relacion, estado));
 const accionesPosibles = (relacion, estado) => Object.keys(ACCIONES).filter(accion => permite(accion, relacion, estado));
 
-function prioridadDeFalla(impacto, variosAfectados) {
-  if (impacto === 'no_puedo_trabajar') return variosAfectados ? 'urgente' : 'alta';
-  return impacto === 'a_medias' ? 'media' : 'baja';
+// Sale de hechos y no de lo que la persona considera urgente; si afecta a varias, sube un nivel.
+function prioridadDeFalla(detiene, hayAlternativa, variosAfectados) {
+  const niveles = ['baja', 'media', 'alta', 'urgente'];
+  let nivel = 0;
+  if (detiene === 'clientes' || detiene === 'produccion') nivel = hayAlternativa ? 1 : 2;
+  else if (detiene === 'mi_trabajo') nivel = hayAlternativa ? 0 : 1;
+  return niveles[nivel + (variosAfectados ? 1 : 0)];
 }
 
 const texto = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');

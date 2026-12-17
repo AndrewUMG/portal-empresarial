@@ -7,7 +7,7 @@ import * as api from '../api/ticketsApi.js';
 import { linea, area, select, opciones, casilla, nota, validar } from '../components/campos.js';
 import { selectorFotos } from '../components/fotos.js';
 import { abrirHoja } from '../components/modal.js';
-import { chip, chipPrioridad, chipEstado, PRIORIDAD } from '../components/chips.js';
+import { chip, chipPrioridad, chipEstado } from '../components/chips.js';
 
 const MAX_FOTOS = 3;
 
@@ -34,11 +34,19 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
   const impresora = h('p', { class: 'tkt-tenue', text: '¿Impresora? Se reporta en Incidencias.' });
   const asunto = linea('Asunto', { max: 120, obligatorio: true, valor: inicial.asunto, placeholder: 'Escribe un título corto' });
   const descripcion = area('Descripción', { max: 4000, obligatorio: true, placeholder: 'Escribe qué pasa en pocas palabras.' });
-  const impacto = opciones(aNombre ? '¿Cuánto le afecta?' : '¿Cuánto te afecta?', [
-    { valor: 'no_puedo_trabajar', texto: aNombre ? 'No puede trabajar' : 'No puedo trabajar', detalle: 'Alta' },
-    { valor: 'a_medias', texto: aNombre ? 'A medias' : 'Trabajo a medias', detalle: 'Media' },
-    { valor: 'puede_esperar', texto: 'Puede esperar', detalle: 'Baja' }
+  // Se pregunta por hechos y sin decir qué prioridad sale, para que nadie elija «la que atienden primero».
+  const detiene = opciones('¿Qué se detiene?', [
+    { valor: 'clientes', texto: 'Clientes o ventas' },
+    { valor: 'produccion', texto: 'Producción o entregas' },
+    { valor: 'mi_trabajo', texto: aNombre ? 'Solo su trabajo' : 'Solo mi trabajo' },
+    { valor: 'nada', texto: 'Nada por ahora' }
   ], { obligatorio: true, alCambiar: () => anunciar() });
+  const alternativa = opciones(aNombre ? '¿Puede seguir trabajando de otra forma?' : '¿Puedes seguir trabajando de otra forma?', [
+    { valor: 'si', texto: 'Sí (otra computadora, impresora o teléfono)' },
+    { valor: 'no', texto: 'No' }
+  ], { obligatorio: true, alCambiar: () => anunciar() });
+  detiene.el.classList.add('tkt-campo--cuatro');
+  alternativa.el.classList.add('tkt-campo--dos');
   const varios = casilla(`Les pasa lo mismo a otras personas de ${aNombre ? 'su' : 'mi'} área`);
   const necesita = linea('Fecha en que se necesita', { tipo: 'date' });
   const notaCompra = nota('Las compras las aprueba gerencia antes de que IT las trabaje.', 'atencion');
@@ -98,7 +106,7 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
     asunto.rotulo(compra ? 'Equipo que necesitas' : 'Asunto');
     descripcion.rotulo(compra ? '¿Para qué y para quién?' : (falla ? 'Descripción' : 'Detalle'));
     impresora.hidden = !falla;
-    impacto.el.hidden = varios.el.hidden = !falla;
+    detiene.el.hidden = alternativa.el.hidden = varios.el.hidden = !falla;
     necesita.el.hidden = falla;
     notaCompra.hidden = !compra;
     anydesk.rotulo('AnyDesk', falla && sedeActual()?.atencion === 'remota');
@@ -108,10 +116,10 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
   const anunciar = sinRebote(async () => {
     const c = actual();
     anuncio.hidden = true;
-    if (!c || (c.tipo === 'falla' && !impacto.valor())) return;
-    const p = await api.plazo({ categoriaId: c.id, impacto: impacto.valor(), varios: varios.valor() ? '1' : '' }).catch(() => null);
+    if (!c || (c.tipo === 'falla' && !(detiene.valor() && alternativa.valor()))) return;
+    const p = await api.plazo({ categoriaId: c.id, detiene: detiene.valor(), alternativa: alternativa.valor(), varios: varios.valor() ? '1' : '' }).catch(() => null);
     if (!p || !p.venceTomar) return;
-    anuncio.textContent = `Prioridad ${PRIORIDAD[p.prioridad].toLowerCase()} · IT lo toma en ${duracion(p.minutosTomar)}${p.venceResolver ? ` y lo resuelve antes de ${cuando(p.venceResolver)}` : ''}.`;
+    anuncio.textContent = `IT lo toma en ${duracion(p.minutosTomar)}${p.venceResolver ? ` y lo resuelve antes de ${cuando(p.venceResolver)}` : ''}.`;
     anuncio.hidden = false;
   }, 250);
 
@@ -154,7 +162,7 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
 
   const principal = h('section', { class: 'tkt-card tkt-form-principal' },
     aNombre ? h('div', { class: 'tkt-rejilla' }, h('div', {}, buscar.el, sugerencias), canal.el) : null,
-    categoria.el, impresora, asunto.el, descripcion.el, impacto.el, varios.el, necesita.el, notaCompra, aNombre ? null : fotos.el);
+    categoria.el, impresora, asunto.el, descripcion.el, detiene.el, alternativa.el, varios.el, necesita.el, notaCompra, aNombre ? null : fotos.el);
   const lateral = h('section', { class: 'tkt-card tkt-form-lateral' }, sede.el, notaRemota, zona.el, ubicacion.el, telefono.el, anydesk.el,
     aNombre ? null : h('button', { type: 'button', class: 'tkt-enlace', onclick: ayudaAnydesk }, icono('help-circle-outline'), '¿Dónde lo encuentro?'),
     anuncio);
@@ -177,7 +185,7 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
       [categoria, falla ? 'Elige con qué es el problema.' : 'Elige qué necesitas.'],
       [asunto, 'Escribe un título corto.'],
       [descripcion, 'Escribe qué pasa en pocas palabras.'],
-      ...(falla ? [[impacto, 'Elige una opción.']] : []),
+      ...(falla ? [[detiene, 'Elige una opción.'], [alternativa, 'Elige una opción.']] : []),
       [sede, 'Elige la sede.'],
       [telefono, 'Escribe un teléfono para contactarte.'],
       ...(falla && sedeActual()?.atencion === 'remota' ? [[anydesk, 'En esta sede se atiende por AnyDesk: escribe el número.']] : [])
@@ -185,7 +193,7 @@ export function crearFormulario({ aNombre = false, anterior = null, alSumarse } 
     if (!bien) return null;
     const respuesta = await api.crear(api.conArchivos({
       categoriaId: c.id, sedeId: sede.valor(), areaId: zona.valor(), ubicacion: ubicacion.valor(), asunto: asunto.valor(),
-      descripcion: descripcion.valor(), impacto: falla ? impacto.valor() : '', variosAfectados: falla && varios.valor(),
+      descripcion: descripcion.valor(), detiene: falla ? detiene.valor() : '', alternativa: falla ? alternativa.valor() : '', variosAfectados: falla && varios.valor(),
       necesitaPara: falla ? '' : necesita.valor(), telefono: telefono.valor(), anydesk: anydesk.valor(),
       solicitanteId: persona?.id, solicitanteNombre: persona && !persona.id ? persona.nombre : '', canal: canal?.valor(),
       tomar, relacionadoCon: anterior?.ticket.id, idempotencyKey: clave

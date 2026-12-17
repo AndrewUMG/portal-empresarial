@@ -56,7 +56,9 @@ function reglasPuras() {
   prueba('Compra: sin plazo', reglas.plazos(cfg, '2026-12-10 09:00:00', { tipo: 'solicitud' }, null).venceResolver === null);
   const faltan = reglas.minutosAlDetener(cfg, '2026-12-10 09:00:00', '2026-12-10 11:00:00');
   prueba('Al poner en espera guarda lo que faltaba y al reanudar lo suma', faltan === 120 && reglas.reanudarPlazo(cfg, '2026-12-11 17:00:00', null, faltan) === '2026-12-12 09:00:00', faltan);
-  prueba('Prioridad según cuánto afecta', ['no_puedo_trabajar', 'a_medias', 'puede_esperar'].map(i => reglas.prioridadDeFalla(i, false)).join() === 'alta,media,baja' && reglas.prioridadDeFalla('no_puedo_trabajar', true) === 'urgente');
+  const nivel = (d, hay, varios = false) => reglas.prioridadDeFalla(d, hay, varios);
+  prueba('Prioridad según qué se detiene y si hay otra forma', ['clientes', 'produccion', 'mi_trabajo', 'nada'].map(d => `${nivel(d, true)}/${nivel(d, false)}`).join() === 'media/alta,media/alta,baja/media,baja/baja');
+  prueba('Con varias personas sube un nivel', nivel('clientes', false, true) === 'urgente' && nivel('mi_trabajo', true, true) === 'media');
   prueba('No se programa visita en domingo ni fuera de horario', reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-13 09:00:00') && reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-11 19:00:00') && !reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-11 10:00:00'));
 }
 
@@ -116,7 +118,7 @@ async function verificar() {
   let n = 0;
   const reporte = (extra = {}) => ({
     categoriaId: computadora, sedeId: edificio, areaId: area, asunto: 'No enciende la computadora', descripcion: 'Desde la mañana no enciende.',
-    impacto: 'no_puedo_trabajar', telefono: '+502 55551234', idempotencyKey: `clave-${marca}-${++n}`, ...extra
+    detiene: 'clientes', alternativa: 'no', telefono: '+502 55551234', idempotencyKey: `clave-${marca}-${++n}`, ...extra
   });
 
   console.log('\nReportar');
@@ -144,7 +146,7 @@ async function verificar() {
   prueba('Sin permiso de reportar: 403', r.status === 403, como_json(r));
   r = await rep('GET', '/formulario');
   prueba('El formulario recuerda sede y teléfono', r.datos.contacto.sede_id === edificio && r.datos.contacto.telefono === '+502 55551234' && r.datos.equipo.length === 0, como_json(r));
-  const peligro = await rep('POST', '', reporte({ asunto: '<img src=x onerror=alert(1)>', impacto: 'puede_esperar' }));
+  const peligro = await rep('POST', '', reporte({ asunto: '<img src=x onerror=alert(1)>', detiene: 'nada', alternativa: 'si' }));
   prueba('El texto se guarda tal cual (la pantalla lo escapa)', peligro.datos.ticket.asunto === '<img src=x onerror=alert(1)>', como_json(peligro));
 
   console.log('\nQuién ve qué');
@@ -227,7 +229,7 @@ async function verificar() {
   prueba('Pasados 7 días ya no se reabre', r.status === 409, como_json(r));
 
   console.log('\nCompras');
-  r = await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Monitor nuevo', impacto: undefined }));
+  r = await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Monitor nuevo', detiene: undefined, alternativa: undefined }));
   prueba('Una compra nace «Por aprobar», sin plazo', r.datos.ticket.estado === 'por_aprobar' && r.datos.ticket.vence_resolver === null && r.datos.ticket.prioridad === null, como_json(r));
   const C = r.datos.ticket.id;
   r = await t1('POST', `/${C}/tomar`);
@@ -238,7 +240,7 @@ async function verificar() {
   prueba('Gerencia ve la compra pendiente', r.status === 200 && r.datos.some(t => t.id === C), como_json(r));
   r = await jefe('POST', `/${C}/aprobar`, { comentario: 'Adelante' });
   prueba('Gerencia aprueba y pasa a IT', r.status === 200 && r.datos.ticket.estado === 'nuevo', como_json(r));
-  const C2 = (await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Silla gamer', impacto: undefined }))).datos.ticket.id;
+  const C2 = (await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Silla gamer', detiene: undefined, alternativa: undefined }))).datos.ticket.id;
   r = await jefe('POST', `/${C2}/rechazar`, {});
   prueba('Rechazar exige motivo', r.status === 400, como_json(r));
   r = await jefe('POST', `/${C2}/rechazar`, { motivo: 'No es de informática' });
@@ -327,7 +329,7 @@ async function verificar() {
   prueba('La ausencia se puede quitar', r.status === 200 && !r.datos.some(a => a.id === mia.id), como_json(r));
 
   console.log('\nLo que piden las pantallas');
-  r = await rep('GET', `/plazo?categoriaId=${computadora}&impacto=no_puedo_trabajar&varios=1`);
+  r = await rep('GET', `/plazo?categoriaId=${computadora}&detiene=clientes&alternativa=no&varios=1`);
   prueba('Anuncia prioridad y plazo antes de enviar', r.status === 200 && r.datos.prioridad === 'urgente' && r.datos.venceResolver, como_json(r));
   r = await rep('GET', `/plazo?categoriaId=${compra}`);
   prueba('…y que una compra va a aprobación', r.datos.requiereAprobacion === true, como_json(r));
@@ -494,7 +496,7 @@ async function verificar() {
     .map(x => ({ metodo: Object.keys(x.route.methods)[0].toUpperCase(), ruta: x.route.path }));
   // Abiertas a cualquiera con `tickets.ver`: cada una entrega solo lo propio o catálogos.
   const ABIERTAS = ['GET /formulario', 'GET /similares', 'GET /resumen', 'GET /plazo', 'GET /avisos', 'GET /', 'POST /'];
-  const propio = (await rep('POST', '', reporte({ categoriaId: compra, impacto: undefined, asunto: 'Compra privada' }))).datos.ticket.id;
+  const propio = (await rep('POST', '', reporte({ categoriaId: compra, detiene: undefined, alternativa: undefined, asunto: 'Compra privada' }))).datos.ticket.id;
   const nadie = como(O, []);
   const fallan = { sinVer: [], ajeno: [], gestion: [] };
   for (const { metodo, ruta } of todas) {

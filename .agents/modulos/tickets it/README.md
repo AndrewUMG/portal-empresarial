@@ -30,7 +30,8 @@ Diseño aprobado (Figma): `https://www.figma.com/design/cOTTAzNF8ukH7TKtpdjiMt`,
 - **Listas:** los abiertos van por lo que vence antes; los cerrados y anulados, por lo último que se cerró. Un fallo en un ticket o en un paso del cierre automático no detiene los demás.
 - **Compras de equipo:** las aprueba quien tiene `tickets.aprobar` (Gerente) antes de que IT las trabaje.
 - **Estados:** por aprobar, nuevo, en atención, visita programada, en espera, resuelto, cerrado, anulado. Reabrir devuelve el ticket a «en atención».
-- **Prioridad de una falla:** no puedo trabajar = alta (urgente si afecta a varias personas); a medias = media; puede esperar = baja.
+- **Prioridad de una falla:** sale de hechos, y el formulario no dice qué prioridad resulta: «¿Qué se detiene?» (clientes o ventas, producción o entregas, solo mi trabajo, nada por ahora) y «¿Puedes seguir trabajando de otra forma?». Clientes o producción: media si hay otra forma, alta si no. Solo mi trabajo: baja o media. Nada por ahora: baja. Si les pasa a otras personas sube un nivel. `impacto` queda solo en los tickets anteriores. Script: `tickets_prioridad_por_hechos.sql`.
+- **Corrección de la prioridad:** IT ve lo que respondió la persona y debe escribir un motivo; quien reportó ve el cambio y el motivo en el seguimiento y recibe el aviso. El Reporte IT muestra por área cuántas fallas salieron altas o urgentes y cuántas bajó IT (`tickets.prioridad_inicial`; los tickets anteriores no cuentan).
 - **Plazos:** en horas hábiles del calendario del portal (tomar / resolver): urgente 30 min / 2 h, alta 1 h / 4 h, media 4 h / 8 h, baja 8 h / 16 h. Las solicitudes tienen 3 días hábiles; las compras, sin plazo. El reloj se detiene en espera y en resuelto.
 - **Cierre:** quien reportó confirma o firma; sin respuesta se cierra solo a los 3 días hábiles. Puede reabrir durante 7 días; después reporta de nuevo y el ticket queda enlazado con el anterior (`relacionadoCon`).
 - **Firma:** la toma el técnico del ticket o coordinación sobre un ticket resuelto, y lo cierra. En pantalla (se ofrece al resolver una atención presencial) o en papel: se imprime la orden y se sube la foto o el PDF de la hoja. Al reabrir, la firma anterior se descarta.
@@ -78,6 +79,7 @@ Sobre una base desechable con las migraciones aplicadas:
 
 ```
 node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-flujo.js
+node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-prioridad.js
 ```
 
 Además del flujo, recorre todas las rutas del módulo sin `tickets.ver`, sobre un ticket ajeno y como quien solo reporta: una ruta nueva sin control hace fallar la comprobación.
