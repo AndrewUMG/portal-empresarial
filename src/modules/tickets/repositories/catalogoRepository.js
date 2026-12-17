@@ -17,7 +17,12 @@ class CatalogoRepository {
   }
 
   async areaDeSede(areaId, sedeId) {
-    const filas = await db.query('SELECT id FROM ticket_areas WHERE id = ? AND sede_id = ? AND activo = 1', [areaId, sedeId], 'tickets_catalogo:area');
+    const filas = await db.query('SELECT id, critica FROM ticket_areas WHERE id = ? AND sede_id = ? AND activo = 1', [areaId, sedeId], 'tickets_catalogo:area');
+    return filas[0] || null;
+  }
+
+  async tieneAreas(sedeId) {
+    const filas = await db.query('SELECT 1 FROM ticket_areas WHERE sede_id = ? AND activo = 1 LIMIT 1', [sedeId], 'tickets_catalogo:tiene_areas');
     return filas.length > 0;
   }
 
@@ -29,7 +34,7 @@ class CatalogoRepository {
 
   async categoria(id) {
     const filas = await db.query(
-      'SELECT id, nombre, tipo, prioridad, plazo_cantidad, plazo_unidad, requiere_aprobacion FROM ticket_categorias WHERE id = ? AND activo = 1',
+      'SELECT id, nombre, tipo, prioridad, importancia, plazo_cantidad, plazo_unidad, requiere_aprobacion FROM ticket_categorias WHERE id = ? AND activo = 1',
       [id], 'tickets_catalogo:categoria');
     return filas[0] || null;
   }

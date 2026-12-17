@@ -30,7 +30,8 @@ Diseño aprobado (Figma): `https://www.figma.com/design/cOTTAzNF8ukH7TKtpdjiMt`,
 - **Listas:** los abiertos van por lo que vence antes; los cerrados y anulados, por lo último que se cerró. Un fallo en un ticket o en un paso del cierre automático no detiene los demás.
 - **Compras de equipo:** las aprueba quien tiene `tickets.aprobar` (Gerente) antes de que IT las trabaje.
 - **Estados:** por aprobar, nuevo, en atención, visita programada, en espera, resuelto, cerrado, anulado. Reabrir devuelve el ticket a «en atención».
-- **Prioridad de una falla:** no puedo trabajar = alta (urgente si afecta a varias personas); a medias = media; puede esperar = baja.
+- **Prioridad de una falla:** se calcula sola, sin preguntar nada a quien reporta, con la importancia de la categoría (crítica, normal o menor) y si el área es crítica: crítica en área crítica, alta; menor, baja; el resto, media. Se marcan en «Configuración → Categorías y plazos» y «Sedes y áreas». El área es obligatoria en una falla. Cuando se suma la segunda persona («A mí también») sube un nivel, salvo que IT ya la haya corregido. El formulario no anuncia el plazo de una falla antes de enviar. Script: `tickets_prioridad_por_hechos.sql`.
+- **Corrección de la prioridad:** IT ve por qué salió esa prioridad y debe escribir un motivo; quien reportó ve el cambio y el motivo en el seguimiento y recibe el aviso. El Reporte IT muestra por área cuántas fallas salieron altas o urgentes y cuántas bajó IT (`tickets.prioridad_inicial`; los tickets anteriores no cuentan).
 - **Plazos:** en horas hábiles del calendario del portal (tomar / resolver): urgente 30 min / 2 h, alta 1 h / 4 h, media 4 h / 8 h, baja 8 h / 16 h. Las solicitudes tienen 3 días hábiles; las compras, sin plazo. El reloj se detiene en espera y en resuelto.
 - **Cierre:** quien reportó confirma o firma; sin respuesta se cierra solo a los 3 días hábiles. Puede reabrir durante 7 días; después reporta de nuevo y el ticket queda enlazado con el anterior (`relacionadoCon`).
 - **Firma:** la toma el técnico del ticket o coordinación sobre un ticket resuelto, y lo cierra. En pantalla (se ofrece al resolver una atención presencial) o en papel: se imprime la orden y se sube la foto o el PDF de la hoja. Al reabrir, la firma anterior se descarta.
@@ -63,7 +64,7 @@ Todo lo anterior es un valor inicial: sedes, áreas, categorías, plazos, listas
 
 ## API (`/api/tickets`, exige `tickets.ver`)
 
-- Consultas: `GET /` (`vista=mios|bandeja|compras`), `/:id`, `/formulario`, `/resumen`, `/similares`, `/agenda`, `/personas`, `/plazo` (prioridad y plazo antes de enviar), `/disponibilidad` (días y horario de un mes), `/:id/orden` (PDF).
+- Consultas: `GET /` (`vista=mios|bandeja|compras`), `/:id`, `/formulario`, `/resumen`, `/similares`, `/agenda`, `/personas`, `/plazo` (plazo de una solicitud antes de enviar), `/disponibilidad` (días y horario de un mes), `/:id/orden` (PDF).
 - Reportar: `POST /` (con `idempotencyKey` y hasta 3 fotos en `fotos`).
 - Acciones: `POST /:id/` + `tomar`, `asignar`, `devolver`, `visita`, `visita-no-hecha`, `otra-fecha`, `espera`, `reanudar`, `responder`, `resolver`, `confirmar`, `firma` (`medio=pantalla|papel`, `nombre`, un archivo en `fotos`), `sigue-fallando`, `reabrir`, `anular`, `duplicado`, `prioridad`, `aprobar`, `rechazar`, `contacto`, `a-mi-tambien`, `comentarios`. `resolver`, `firma` y `comentarios` exigen `idempotencyKey`.
 - Pases y apoyo: `GET /pases` (las que esperan mi respuesta); `POST /:id/` + `pasar` (`tecnicoId`, `motivo`), `aceptar-pase`, `rechazar-pase` (`motivo`), `retirar-pase`, `apoyo` (`tecnicoId`, `nota`), `salir-apoyo` (`motivo`), `trabajo` (`texto`, `minutos`). Tablas `ticket_pases` y `ticket_apoyos` (script `tickets_pases_y_apoyo`).
@@ -80,6 +81,7 @@ Sobre una base desechable con las migraciones aplicadas:
 ```
 node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-flujo.js
 node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-retencion.js
+node --require ./scripts/security/stub-storage.js scripts/tickets/verificar-prioridad.js
 ```
 
 Además del flujo, recorre todas las rutas del módulo sin `tickets.ver`, sobre un ticket ajeno y como quien solo reporta: una ruta nueva sin control hace fallar la comprobación.

@@ -873,3 +873,9 @@ button.tkt-kpi { display: flex; flex-direction: column; align-items: flex-start;
 .tkt-archivo-eliminado { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .tkt-conf-meses { max-width: 300px; }
 .tkt-conf-retencion { margin-bottom: 12px; }
+
+/* Prioridad automática */
+.tkt-critica { color: var(--color-danger); }
+.tkt-rep-subtitulo { font-size: var(--text-base); margin: 16px 0 8px; }
+.tkt-conf-lista li:has(.tkt-casilla) { align-items: center; }
+.tkt-conf-lista .tkt-casilla { margin: 0; }

@@ -11,7 +11,7 @@ const retencion = require('../repositories/retencionRepository');
 const alcance = require('./alcanceService');
 const parametros = require('../parametros');
 const reglas = require('../reglas');
-const { PRIORIDADES, PERMISO } = require('../constantes');
+const { PRIORIDADES, PERMISO, IMPORTANCIAS } = require('../constantes');
 
 const LISTAS = ['motivo_espera', 'motivo_sin_visita', 'causa', 'respuesta_rapida'];
 // Sin al menos uno, esas acciones no se podrían completar.
@@ -134,6 +134,7 @@ class ConfigService {
     const activo = datos.activo === undefined ? 1 : si(datos.activo);
     if (!activo && !actuales.some(c => c.activo && c.id !== id)) throw new ErrorDeNegocio('Debe quedar al menos una categoría visible.', 409);
     const categoria = { nombre: nombre(datos.nombre, 80, 'Escribe el nombre (hasta 80 letras).'), tipo, prioridad: null, plazoCantidad: null, plazoUnidad: null, requiereAprobacion: 0, activo };
+    categoria.importancia = tipo === 'falla' && IMPORTANCIAS.includes(datos.importancia) ? datos.importancia : (actual && actual.importancia) || 'normal';
     if (tipo === 'solicitud') {
       categoria.requiereAprobacion = si(datos.requiereAprobacion);
       const cantidad = Number(datos.plazoCantidad || 0);
@@ -182,8 +183,10 @@ class ConfigService {
     if (!activo && !actuales.some(s => s.activo && s.id !== id)) throw new ErrorDeNegocio('Debe quedar al menos una sede activa.', 409);
     const areas = [];
     for (const valor of Array.isArray(datos.areas) ? datos.areas.slice(0, 40) : []) {
-      const area = nombre(valor, 80, 'Cada área lleva un nombre de hasta 80 letras.');
-      if (!areas.some(a => a.toLowerCase() === area.toLowerCase())) areas.push(area);
+      const esObjeto = Boolean(valor && typeof valor === 'object');
+      const area = nombre(esObjeto ? valor.nombre : valor, 80, 'Cada área lleva un nombre de hasta 80 letras.');
+      // Sin la marca se conserva la que tenía.
+      if (!areas.some(a => a.nombre.toLowerCase() === area.toLowerCase())) areas.push({ nombre: area, critica: esObjeto ? si(valor.critica) : null });
     }
     const sede = {
       nombre: nombre(datos.nombre || (tienda && tienda.nombre), 80, 'Escribe el nombre de la sede.'),
