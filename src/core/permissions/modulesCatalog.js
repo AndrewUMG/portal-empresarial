@@ -86,6 +86,17 @@ const MODULOS = [
     path: '/modules/tickets',
     permission: 'tickets.ver',
     color: '#5B4B9A',
+  },
+  {
+    id: 'pilotos',
+    nombre: 'Pilotos y Envíos',
+    nombreCorto: 'Pilotos',
+    resumen: 'Pedir y seguir envíos',
+    descripcion: 'Solicita tareas para los pilotos, asígnalas por ruta y sigue su resultado.',
+    icono: 'navigate-outline',
+    path: '/modules/pilotos',
+    permission: 'pilotos.ver',
+    color: '#8A4B3C'
   }
 ];
 
