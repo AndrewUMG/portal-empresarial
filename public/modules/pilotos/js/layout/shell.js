@@ -60,9 +60,11 @@ export function wireSidebar() {
 // Muestra solo las opciones del menú que le tocan a esta persona.
 export function ajustarMenu(persona) {
   const mostrar = (ruta, visible) => { const el = document.querySelector(`.sidebar-item[data-ruta="${ruta}"]`); if (el) el.hidden = !visible; };
-  mostrar('solicitudes', Boolean(persona.funcion) || persona.administrador);
+  const esPiloto = persona.funcion === 'piloto';
+  mostrar('mi-ruta', esPiloto);
+  mostrar('solicitudes', (Boolean(persona.funcion) && !esPiloto) || persona.administrador);
   mostrar('asignacion', persona.administrador || ['encargado', 'gerente'].includes(persona.funcion));
-  mostrar('reportes', Boolean(persona.funcion) || persona.administrador);
+  mostrar('reportes', (Boolean(persona.funcion) && !esPiloto) || persona.administrador);
   mostrar('admin', persona.administrador || ['encargado', 'gerente'].includes(persona.funcion));
   mostrar('movimientos', persona.veMovimientos);
 }

@@ -1,8 +1,9 @@
 // src/modules/pilotos/services/alcanceService.js
 // Quién es cada persona en el módulo y qué sedes puede ver. El servidor cruza siempre las sedes que pide el navegador con estas.
 const usuarios = require('../repositories/usuarioRepository');
+const personal = require('../repositories/personalRepository');
 const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
-const { PERMISO, FUNCION } = require('../constantes');
+const { PERMISO, FUNCION, PILOTO } = require('../constantes');
 
 const tiene = (usuario, permiso) => (usuario.permissions || []).includes(permiso);
 
@@ -11,15 +12,20 @@ class AlcanceService {
     const administrador = tiene(usuario, PERMISO.ADMINISTRAR);
     const ficha = administrador ? null : await usuarios.ficha(usuario.id);
     const vigente = Boolean(ficha && ficha.activo);
-    const funcion = administrador ? 'administrador' : (vigente ? ficha.funcion : null);
+    // Sin función en el módulo, una cuenta ligada a un piloto con acceso habilitado entra como piloto (solo lo suyo).
+    const piloto = !administrador && !vigente ? await personal.deUsuario(usuario.id) : null;
+    const esPiloto = Boolean(piloto && piloto.activo && piloto.acceso_portal && !piloto.externo);
+    const funcion = administrador ? 'administrador' : (vigente ? ficha.funcion : (esPiloto ? PILOTO : null));
     const todas = administrador || (vigente && ficha.funcion === FUNCION.GERENTE && Boolean(ficha.todas_sedes));
     let sedes = [];
     if (todas) sedes = await usuarios.idsSedesActivas();
     else if (vigente) sedes = await usuarios.sedesDe(usuario.id);
+    else if (esPiloto) sedes = [piloto.sede_id];
     return {
       administrador,
       funcion,
       departamentoId: vigente ? ficha.departamento_id : null,
+      pilotoId: esPiloto ? piloto.id : null,
       todasSedes: todas,
       sedes,
       // Los que supervisan o administran ven los movimientos y las listas de su alcance.

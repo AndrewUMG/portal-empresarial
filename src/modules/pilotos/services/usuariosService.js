@@ -6,6 +6,7 @@ const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
 const { idObligatorio, idOpcional } = require('../../../core/utils/validar');
 const catalogo = require('../repositories/catalogoRepository');
 const usuarios = require('../repositories/usuarioRepository');
+const personal = require('../repositories/personalRepository');
 const movimientos = require('../repositories/movimientoRepository');
 const alcance = require('./alcanceService');
 const { FUNCION } = require('../constantes');
@@ -27,7 +28,7 @@ class UsuariosService {
     await this._administra(usuario);
     const q = String(consulta.q || '').trim();
     if (q.length < 2) return [];
-    return usuarios.candidatos(q);
+    return consulta.para === 'piloto' ? usuarios.candidatosPiloto(q) : usuarios.candidatos(q);
   }
 
   async guardar(usuario, usuarioId, datos) {
@@ -35,6 +36,9 @@ class UsuariosService {
     const cuenta = await usuarios.cuenta(usuarioId);
     if (!cuenta || !cuenta.activo) throw new ErrorDeNegocio('Esa cuenta no existe o está desactivada.', 400);
     if (cuenta.administra) throw new ErrorDeNegocio('Esa persona ya administra el módulo por su rol; no necesita una función.', 409);
+
+    const comoPiloto = await personal.deUsuario(usuarioId);
+    if (comoPiloto) throw new ErrorDeNegocio(`Esa cuenta está ligada al piloto ${comoPiloto.nombre}; quítale el acceso antes de darle una función.`, 409);
 
     const funcion = String(datos.funcion || '');
     if (!Object.values(FUNCION).includes(funcion)) throw new ErrorDeNegocio('Elige la función: encargado, departamento o gerente.', 400);

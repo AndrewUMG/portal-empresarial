@@ -5,6 +5,7 @@ const db = require('../../../config/database');
 const { ErrorDeNegocio } = require('../../../core/utils/erroresHttp');
 const { idObligatorio, idOpcional, validarTelefono } = require('../../../core/utils/validar');
 const personal = require('../repositories/personalRepository');
+const usuariosRepo = require('../repositories/usuarioRepository');
 const catalogo = require('../repositories/catalogoRepository');
 const movimientos = require('../repositories/movimientoRepository');
 const alcance = require('./alcanceService');
@@ -126,6 +127,37 @@ class PersonalService {
         accion: `${verbo} al ${actual.externo ? 'piloto externo' : 'piloto'} ${ficha.nombre}.` });
     });
     return { id };
+  }
+
+  // Habilita o quita el acceso al portal de un piloto interno, ligándolo a una cuenta. Solo el administrador.
+  async acceso(usuario, id, datos) {
+    const persona = await alcance.persona(usuario);
+    if (!persona.administrador) throw new ErrorDeNegocio('El acceso de los pilotos lo habilita el administrador.', 403);
+    const p = await personal.obtener(id);
+    if (!p) throw new ErrorDeNegocio('El piloto ya no existe.', 404);
+    if (p.externo) throw new ErrorDeNegocio('Los pilotos externos no tienen acceso al portal.', 409);
+    const habilitar = si(datos.habilitado);
+    let usuarioId = p.usuario_id;
+    if (habilitar) {
+      if (!p.activo) throw new ErrorDeNegocio('Ese piloto está desactivado.', 409);
+      usuarioId = idOpcional(datos.usuarioId, 'Cuenta') || p.usuario_id;
+      if (!usuarioId) throw new ErrorDeNegocio('Elige la cuenta del portal de este piloto.', 400);
+      const cuenta = await usuariosRepo.cuenta(usuarioId);
+      if (!cuenta || !cuenta.activo) throw new ErrorDeNegocio('Esa cuenta no existe o está desactivada.', 400);
+      if (cuenta.administra) throw new ErrorDeNegocio('Esa persona administra el módulo; no entra como piloto.', 409);
+      if (!cuenta.puede_entrar) throw new ErrorDeNegocio('El rol de esa cuenta no puede abrir el módulo. Usa una cuenta con el rol Piloto.', 409);
+      if (await usuariosRepo.ficha(usuarioId)) throw new ErrorDeNegocio('Esa cuenta ya tiene una función en el módulo.', 409);
+      const otro = await personal.deUsuario(usuarioId);
+      if (otro && otro.id !== id) throw new ErrorDeNegocio(`Esa cuenta ya está ligada al piloto ${otro.nombre}.`, 409);
+    } else if (!p.acceso_portal) {
+      return { id, acceso: false };
+    }
+    await db.transaccion(async (tx) => {
+      await personal.fijarAcceso(tx, id, { usuarioId, acceso: habilitar });
+      await movimientos.registrar(tx, { usuarioId: usuario.id, sedeId: p.sede_id, entidad: 'pilotos', entidadId: id,
+        accion: `${habilitar ? 'Habilitó' : 'Quitó'} el acceso al portal de ${p.nombre}.` });
+    });
+    return { id, acceso: Boolean(habilitar) };
   }
 
   // Contrata a un piloto externo, nuevo o ya registrado, de `desde` a `hasta` (1 a 31 días).

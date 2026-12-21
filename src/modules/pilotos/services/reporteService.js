@@ -23,7 +23,7 @@ function totales(r) {
 class ReporteService {
   async generar(usuario, q) {
     const persona = await alcance.persona(usuario);
-    if (!persona.administrador && !persona.funcion) throw new ErrorDeNegocio('No tienes una función activa en el módulo.', 403);
+    if (!persona.administrador && (!persona.funcion || persona.funcion === 'piloto')) throw new ErrorDeNegocio('No tienes una función activa en el módulo.', 403);
     const desde = fechaValida(q.desde, 'Elige la fecha inicial.');
     const hasta = fechaValida(q.hasta, 'Elige la fecha final.');
     if (hasta < desde) throw new ErrorDeNegocio('La fecha final no puede ser anterior a la inicial.', 400);

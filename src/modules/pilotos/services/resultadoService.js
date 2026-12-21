@@ -11,24 +11,29 @@ const catalogo = require('../repositories/catalogoRepository');
 const alcance = require('./alcanceService');
 const tareaService = require('./tareaService');
 const { fechaValida, horaValida } = require('../fechas');
-const { FUNCION } = require('../constantes');
+const { FUNCION, PILOTO } = require('../constantes');
 
 const VENTANA_DESHACER = 15; // minutos para deshacer una salida o un regreso
 const CONFLICTO = 'Otra persona cambió esta tarea. Recarga para ver lo último.';
 const limpio = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
 class ResultadoService {
-  async _gestor(usuario, pilotoId) {
+  // `propio`: el piloto con acceso puede marcar su propia salida y regreso, solo el mismo día.
+  async _gestor(usuario, pilotoId, propio = false) {
     const persona = await alcance.persona(usuario);
     const piloto = await personal.obtener(pilotoId);
     if (!piloto || !persona.sedes.includes(piloto.sede_id)) throw new ErrorDeNegocio('El piloto ya no existe.', 404);
+    if (propio && persona.funcion === PILOTO) {
+      if (persona.pilotoId !== pilotoId) throw new ErrorDeNegocio('El piloto ya no existe.', 404);
+      return piloto;
+    }
     if (!(persona.administrador || (persona.funcion === FUNCION.ENCARGADO))) throw new ErrorDeNegocio('Esto lo hace el encargado de la sede o el administrador.', 403);
     return piloto;
   }
 
   // La salida pasa a «En ruta» las tareas asignadas de ese día.
   async salida(usuario, pilotoId, fecha) {
-    const piloto = await this._gestor(usuario, pilotoId);
+    const piloto = await this._gestor(usuario, pilotoId, true);
     const dia = fechaValida(fecha, 'La fecha no es válida.');
     if (dia !== await personal.hoy()) throw new ErrorDeNegocio('La salida se registra el mismo día de la ruta.', 409);
     if (await tareas.salidaAbierta(pilotoId, dia)) throw new ErrorDeNegocio('Este piloto ya tiene una salida abierta.', 409);
@@ -47,8 +52,9 @@ class ResultadoService {
 
   // Lo que quedó sin resultado vuelve a «Asignada»: el encargado lo cierra o lo reasigna.
   async regreso(usuario, pilotoId, fecha) {
-    const piloto = await this._gestor(usuario, pilotoId);
+    const piloto = await this._gestor(usuario, pilotoId, true);
     const dia = fechaValida(fecha, 'La fecha no es válida.');
+    if (dia !== await personal.hoy() && (await alcance.persona(usuario)).funcion === PILOTO) throw new ErrorDeNegocio('El regreso se registra el mismo día de la ruta.', 409);
     const salida = await tareas.salidaAbierta(pilotoId, dia);
     if (!salida) throw new ErrorDeNegocio('Este piloto no tiene una salida abierta.', 409);
     let pendientes = 0;

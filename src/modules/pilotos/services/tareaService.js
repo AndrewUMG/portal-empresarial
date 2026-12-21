@@ -9,7 +9,7 @@ const personal = require('../repositories/personalRepository');
 const catalogo = require('../repositories/catalogoRepository');
 const alcance = require('./alcanceService');
 const { fechaValida, horaValida } = require('../fechas');
-const { FUNCION } = require('../constantes');
+const { FUNCION, PILOTO } = require('../constantes');
 
 const ABIERTAS = ['por_revisar', 'devuelta', 'asignada', 'en_ruta'];
 const ESTADOS = ['por_revisar', 'devuelta', 'asignada', 'en_ruta', 'completada', 'no_completada', 'cancelada'];
@@ -38,6 +38,8 @@ class TareaService {
   // Un departamento solo ve lo de su departamento; los demás, lo de sus sedes.
   _puedeVer(persona, t) {
     if (!persona.sedes.includes(t.sede_id)) return false;
+    // El piloto con acceso solo ve lo asignado a él.
+    if (persona.funcion === PILOTO) return t.piloto_id === persona.pilotoId;
     return persona.funcion !== FUNCION.DEPARTAMENTO || t.departamento_id === persona.departamentoId;
   }
 
@@ -56,7 +58,7 @@ class TareaService {
     return tareas.listar({
       sedes: alcance.recortar(persona, pedida ? [pedida] : null),
       departamentoId: persona.funcion === FUNCION.DEPARTAMENTO ? persona.departamentoId : null,
-      desde, hasta, estados, departamento: idOpcional(consulta.depto), piloto: idOpcional(consulta.piloto),
+      desde, hasta, estados, departamento: idOpcional(consulta.depto), piloto: persona.funcion === PILOTO ? persona.pilotoId : idOpcional(consulta.piloto),
       texto: limpio(consulta.q).slice(0, 60) || null, pagina: Math.max(1, parseInt(consulta.pagina, 10) || 1)
     });
   }
@@ -73,6 +75,7 @@ class TareaService {
     const propia = persona.funcion === FUNCION.DEPARTAMENTO && t.departamento_id === persona.departamentoId;
     const abierta = ABIERTAS.includes(t.estado);
     const propiaEditable = propia && ['por_revisar', 'devuelta'].includes(t.estado);
+    const delPiloto = persona.funcion === PILOTO && t.piloto_id === persona.pilotoId;
     return {
       editar: (encargado && abierta) || propiaEditable,
       asignar: encargado && ['por_revisar', 'asignada', 'en_ruta'].includes(t.estado),
@@ -81,7 +84,7 @@ class TareaService {
       quitarPiloto: encargado && ['asignada', 'en_ruta'].includes(t.estado),
       pasarASede: encargado && ['por_revisar', 'devuelta'].includes(t.estado),
       // El resultado se registra desde el día de la tarea; el departamento solo en las suyas.
-      resultado: (encargado || propia) && ['asignada', 'en_ruta'].includes(t.estado) && t.fecha <= hoy,
+      resultado: (encargado || propia || delPiloto) && ['asignada', 'en_ruta'].includes(t.estado) && t.fecha <= hoy,
       corregir: (encargado || propia) && ['completada', 'no_completada'].includes(t.estado),
       reasignar: t.estado === 'no_completada' && !t.reasignada && (encargado || t.creado_por === usuarioId)
     };

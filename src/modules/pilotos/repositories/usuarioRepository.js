@@ -48,9 +48,26 @@ class UsuarioRepository {
        ORDER BY u.nombre LIMIT 20`, [`%${texto}%`, `%${texto}%`], 'pilotos_usuarios:candidatos');
   }
 
+  // Cuentas activas sin función en el módulo ni piloto ligado, para habilitar el acceso de un piloto.
+  candidatosPiloto(texto) {
+    return db.query(
+      `SELECT u.id, u.nombre, u.email, r.nombre AS rol,
+              EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id
+                      WHERE rp.rol_id = u.rol_id AND p.codigo = 'pilotos.ver') AS acceso
+       FROM usuarios u JOIN roles r ON r.id = u.rol_id
+       WHERE u.activo = 1 AND (u.nombre LIKE ? OR u.email LIKE ?)
+         AND NOT EXISTS (SELECT 1 FROM pil_usuarios pu WHERE pu.usuario_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM pil_pilotos pp WHERE pp.usuario_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id
+                         WHERE rp.rol_id = u.rol_id AND p.codigo = 'pilotos.administrar')
+       ORDER BY u.nombre LIMIT 20`, [`%${texto}%`, `%${texto}%`], 'pilotos_usuarios:candidatos_piloto');
+  }
+
   async cuenta(usuarioId) {
     const filas = await db.query(
       `SELECT u.id, u.nombre, u.activo,
+              EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id
+                      WHERE rp.rol_id = u.rol_id AND p.codigo = 'pilotos.ver') AS puede_entrar,
               EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id
                       WHERE rp.rol_id = u.rol_id AND p.codigo = 'pilotos.administrar') AS administra
        FROM usuarios u WHERE u.id = ?`, [usuarioId], 'pilotos_usuarios:cuenta');

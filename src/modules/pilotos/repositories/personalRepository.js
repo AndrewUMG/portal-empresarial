@@ -14,19 +14,31 @@ class PersonalRepository {
   async listar({ sedes, externo }) {
     if (!sedes.length) return [];
     return db.query(
-      `SELECT p.id, p.sede_id, s.nombre AS sede, p.nombre, p.externo, p.telefono, p.activo, p.acceso_portal,
+      `SELECT p.id, p.sede_id, s.nombre AS sede, p.nombre, p.externo, p.telefono, p.activo, p.acceso_portal, p.usuario_id,
+              u.nombre AS usuario_nombre, u.email AS usuario_email,
               (SELECT COUNT(*) FROM pil_tareas t WHERE t.piloto_id = p.id AND t.estado IN ${ABIERTAS}) AS abiertas
-       FROM pil_pilotos p JOIN pil_sedes s ON s.id = p.sede_id
+       FROM pil_pilotos p JOIN pil_sedes s ON s.id = p.sede_id LEFT JOIN usuarios u ON u.id = p.usuario_id
        WHERE p.externo = ? AND p.sede_id IN (${marcas(sedes)})
        ORDER BY p.activo DESC, p.nombre`, [externo ? 1 : 0, ...sedes], 'pilotos_personal:listar');
   }
 
   async obtener(id) {
     const filas = await db.query(
-      `SELECT p.id, p.sede_id, p.nombre, p.externo, p.telefono, p.activo,
+      `SELECT p.id, p.sede_id, p.nombre, p.externo, p.telefono, p.activo, p.usuario_id, p.acceso_portal,
               (SELECT COUNT(*) FROM pil_tareas t WHERE t.piloto_id = p.id AND t.estado IN ${ABIERTAS}) AS abiertas
        FROM pil_pilotos p WHERE p.id = ?`, [id], 'pilotos_personal:obtener');
     return filas[0] || null;
+  }
+
+  // El piloto ligado a una cuenta del portal, si existe.
+  async deUsuario(usuarioId) {
+    const filas = await db.query(
+      'SELECT id, sede_id, nombre, externo, activo, acceso_portal FROM pil_pilotos WHERE usuario_id = ?', [usuarioId], 'pilotos_personal:de_usuario');
+    return filas[0] || null;
+  }
+
+  fijarAcceso(tx, id, { usuarioId, acceso }) {
+    return tx.query('UPDATE pil_pilotos SET usuario_id = ?, acceso_portal = ? WHERE id = ?', [usuarioId, acceso, id], 'pilotos_personal:fijar_acceso');
   }
 
   licenciasDe(ids) {

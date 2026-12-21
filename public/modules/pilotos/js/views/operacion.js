@@ -4,7 +4,7 @@
 import { h, icono, montar } from '../utils/dom.js';
 import * as api from '../api/pilotosApi.js';
 import { linea, select, casilla, nota, validar } from '../components/campos.js';
-import { confirmar } from '../components/modal.js';
+import { confirmar, cerrarHojas } from '../components/modal.js';
 import { cabecera, chip, chipActivo, doble, tabla, hoja, botonNuevo, aviso, plural } from './piezas.js';
 import { boton, vacio, cargando } from './estados.js';
 import { hoyISO, diaMes, diaSemana, mayuscula } from '../utils/formato.js';
@@ -33,6 +33,42 @@ const chipLicencia = (p) => {
 };
 const tiposLicencia = (p) => (p.licencias.length ? p.licencias.map(l => l.tipo).join(', ') : '—');
 const sedeDe = (ctx, id) => (ctx.datos.sedes.find(s => s.id === id) || {}).nombre || '';
+
+/* ---------- Acceso al portal (segunda etapa): solo el administrador, piloto por piloto ---------- */
+function bloqueAcceso(ctx, piloto) {
+  const caja = h('div', { class: 'plt-campo' }, h('label', { text: 'Acceso al portal' }));
+  const terminar = async (mensaje) => { cerrarHojas(); await ctx.recargar(mensaje); };
+  if (piloto.acceso_portal) {
+    caja.append(h('p', { text: `Entra con la cuenta de ${piloto.usuario_nombre} (${piloto.usuario_email}) y ve solo su ruta.` }),
+      boton('Quitar acceso', async () => {
+        if (!await confirmar({ titulo: `Quitar el acceso de ${piloto.nombre}`, mensaje: 'Ya no podrá entrar a «Mi ruta». Sus tareas y su historial se conservan.', aceptar: 'Quitar acceso', peligro: true })) return;
+        try { await api.accesoPiloto(piloto.id, { habilitado: false }); await terminar('Acceso quitado.'); } catch (e) { window.toast?.error('No se pudo', e.message); }
+      }, false));
+    return caja;
+  }
+  const buscar = linea('Buscar la cuenta (nombre o correo)', { max: 60 });
+  const cuentas = select('Cuenta del portal', [], { vacio: 'Escribe al menos 2 letras' });
+  const habilitar = async (usuarioId) => {
+    try { await api.accesoPiloto(piloto.id, { habilitado: true, ...(usuarioId ? { usuarioId } : {}) }); await terminar('Acceso habilitado.'); } catch (e) { window.toast?.error('No se pudo', e.message); }
+  };
+  let espera = null;
+  buscar.control.addEventListener('input', () => {
+    clearTimeout(espera);
+    espera = setTimeout(async () => {
+      const q = buscar.valor().trim();
+      if (q.length < 2) { cuentas.opciones([], ''); return; }
+      const lista = await api.candidatosPiloto(q).catch(() => []);
+      cuentas.opciones(lista.map(c => ({ valor: c.id, texto: `${c.nombre} · ${c.email}${c.acceso ? '' : ' (su rol no abre el módulo)'}` })), '');
+    }, 300);
+  });
+  caja.append(h('p', { class: 'plt-tenue', text: 'Sin acceso: el piloto trabaja con la hoja de ruta y el encargado registra todo. Para habilitarlo, usa una cuenta con el rol Piloto.' }),
+    ...(piloto.usuario_id ? [h('p', { text: `Cuenta ligada: ${piloto.usuario_nombre} (${piloto.usuario_email}).` })] : [buscar.el, cuentas.el]),
+    boton('Habilitar acceso', () => {
+      if (!piloto.usuario_id && !cuentas.valor()) { window.toast?.error('Falta la cuenta', 'Busca y elige la cuenta del piloto.'); return; }
+      return habilitar(piloto.usuario_id ? null : Number(cuentas.valor()));
+    }, false));
+  return caja;
+}
 
 /* ---------- Formulario del piloto (interno o externo) ---------- */
 function formularioPiloto(ctx, { piloto, externo, sedes }) {
@@ -65,7 +101,8 @@ function formularioPiloto(ctx, { piloto, externo, sedes }) {
   const bloqueVeh = piloto ? h('div', { class: 'plt-campo' }, h('label', { text: 'Vehículos propios' }), vehiculos || h('p', { class: 'plt-tenue', text: 'No tiene vehículos propios.' }),
     h('p', { class: 'plt-tenue', text: 'Se agregan y editan en la sección Vehículos.' })) : nota('Después de guardar podrás agregar sus vehículos propios en la sección Vehículos.');
 
-  hoja(piloto ? piloto.nombre : (externo ? 'Nuevo piloto externo' : 'Nuevo piloto'), [nombre.el, telefono.el, campoSede.el, bloqueLic, bloqueVeh, activo && activo.el,
+  const acceso = piloto && !externo && ctx.persona.administrador && piloto.activo ? bloqueAcceso(ctx, piloto) : null;
+  hoja(piloto ? piloto.nombre : (externo ? 'Nuevo piloto externo' : 'Nuevo piloto'), [nombre.el, telefono.el, campoSede.el, bloqueLic, bloqueVeh, acceso, activo && activo.el,
     externo ? nota('El número de licencia y el teléfono solo los ven el encargado, el gerente de la sede y el administrador.') : null],
   'Guardar', async () => {
     if (!validar([[nombre, 'Escribe el nombre.']])) return false;
@@ -100,7 +137,7 @@ export async function pintarPilotos(panel, ctx) {
         ['Piloto', p => doble(p.nombre, [sedeDelPiloto(p), p.telefono].filter(Boolean).join(' · '))],
         ['Licencias', p => chipsLic(p)],
         ['Vehículos propios', p => (p.vehiculos.filter(v => v.activo).length ? p.vehiculos.filter(v => v.activo).map(v => v.placa).join(', ') : '—')],
-        ['Estado', p => chipActivo(p.activo)]
+        ['Estado', p => h('div', { class: 'plt-fila-chips' }, chipActivo(p.activo), p.acceso_portal ? chip('Con acceso', 'info') : null)]
       ], lista, {
         inactiva: p => !p.activo, acciones,
         tarjeta: p => [

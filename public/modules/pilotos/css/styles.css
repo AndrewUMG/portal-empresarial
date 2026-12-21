@@ -789,3 +789,20 @@ p.plt-sugerencia { cursor: default; color: var(--color-text-secondary); }
   .plt-ruta-tarea .plt-botones { margin-left: auto; }
   .plt-ruta-tarea > .btn + .plt-botones { margin-left: 0; }
 }
+
+/* «Mi ruta» del piloto: tarjetas grandes para el teléfono */
+.plt-mi-gran { width: 100%; min-height: 52px; font-size: var(--text-base); }
+.plt-mi-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.plt-mi-tarea { display: flex; flex-direction: column; gap: 10px; background: var(--color-surface, #fff); border: 1px solid var(--color-border, #e5e7eb); border-radius: 12px; padding: 14px; }
+.plt-mi-tarea--cerrada { opacity: .7; }
+.plt-mi-cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.plt-mi-titulo { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.plt-mi-titulo small { color: var(--color-text-muted, #6b7280); font-size: var(--text-xs); }
+.plt-mi-datos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
+.plt-mi-datos li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
+.plt-mi-datos ion-icon { flex: 0 0 auto; margin-top: 2px; color: var(--color-text-muted, #6b7280); }
+.plt-mi-telefono { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; }
+.plt-mi-resultado { width: 100%; min-height: 48px; }
+@media (min-width: 901px) { #panel-content .plt-mi-lista, #panel-content .plt-mi-gran { max-width: 640px; } }
+
+.plt-mi-tarea > .plt-chip { align-self: flex-start; }

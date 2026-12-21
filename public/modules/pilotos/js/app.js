@@ -1,5 +1,5 @@
 // public/modules/pilotos/js/app.js
-// Orquestador de Pilotos y Envíos: sesión, menú y rutas (#/solicitudes, #/asignacion, #/admin/<sección>, #/movimientos).
+// Orquestador de Pilotos y Envíos: sesión, menú y rutas (#/mi-ruta, #/solicitudes, #/asignacion, #/admin/<sección>, #/movimientos).
 import { state } from './state.js';
 import { $, montar } from './utils/dom.js';
 import { iniciales } from './utils/formato.js';
@@ -10,10 +10,11 @@ import { mostrarSolicitudes } from './views/solicitudes.js';
 import { mostrarReportes } from './views/reportes.js';
 import { mostrarAsignacion } from './views/asignacion.js';
 import { mostrarMovimientos } from './views/movimientos.js';
+import { mostrarMiRuta } from './views/miRuta.js';
 import { cargando, mostrarError, sinAcceso, pantallaMensaje } from './views/estados.js';
 import { cerrarHojas } from './components/modal.js';
 
-const inicio = () => (state.persona.funcion === 'departamento' ? 'solicitudes' : (state.persona.administrador || ['encargado', 'gerente'].includes(state.persona.funcion) ? 'asignacion' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente')));
+const inicio = () => (state.persona.funcion === 'piloto' ? 'mi-ruta' : state.persona.funcion === 'departamento' ? 'solicitudes' : (state.persona.administrador || ['encargado', 'gerente'].includes(state.persona.funcion) ? 'asignacion' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente')));
 
 // #/admin/sedes → { nombre: 'admin', seccion: 'sedes' }
 function leerRuta() {
@@ -33,9 +34,10 @@ async function abrir() {
   try {
     let vista;
     const base = { aviso: (mensaje = 'Cambios guardados.') => window.toast?.success('Listo', mensaje) };
-    if (nombre === 'solicitudes') vista = persona.funcion || persona.administrador ? await mostrarSolicitudes(cont, persona, base) : sinAcceso(cont);
+    if (nombre === 'mi-ruta') vista = persona.funcion === 'piloto' ? await mostrarMiRuta(cont, persona, base) : sinAcceso(cont);
+    else if (nombre === 'solicitudes') vista = (persona.funcion && persona.funcion !== 'piloto') || persona.administrador ? await mostrarSolicitudes(cont, persona, base) : sinAcceso(cont);
     else if (nombre === 'asignacion') vista = persona.administrador || ['encargado', 'gerente'].includes(persona.funcion) ? await mostrarAsignacion(cont, persona, base) : sinAcceso(cont);
-    else if (nombre === 'reportes') vista = persona.funcion || persona.administrador ? await mostrarReportes(cont, persona) : sinAcceso(cont);
+    else if (nombre === 'reportes') vista = (persona.funcion && persona.funcion !== 'piloto') || persona.administrador ? await mostrarReportes(cont, persona) : sinAcceso(cont);
     else if (nombre === 'admin') vista = await mostrarAdmin(cont, persona, seccion);
     else if (nombre === 'movimientos') vista = persona.veMovimientos ? await mostrarMovimientos(cont) : sinAcceso(cont);
     else if (nombre === 'pendiente') {

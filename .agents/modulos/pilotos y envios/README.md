@@ -86,6 +86,14 @@ Sin pruebas automáticas en el portal: las fases 1 a 5 se verificaron con una ba
 - `GET /rutas/:piloto/:fecha/hoja`: datos de la hoja de ruta; la pantalla la imprime.
 - Primera etapa: los pilotos no usan el portal; salida, regreso y resultados los registra el encargado (el departamento, el resultado de sus tareas). El acceso del piloto es la fase 7.
 
+## Acceso de pilotos y «Mi ruta» (fase 7, segunda etapa)
+
+- El administrador habilita el acceso piloto por piloto: `PUT /pilotos/:id/acceso` con `{habilitado, usuarioId}` (`pil_pilotos.usuario_id` y `acceso_portal`). Solo pilotos internos y activos; la cuenta debe ser activa, no administrar el módulo, no tener función en el módulo, no estar ligada a otro piloto y su rol debe incluir `pilotos.ver`. La migración `pilotos_acceso_piloto` le da `pilotos.ver` al rol Piloto (el de Viáticos). Quitar el acceso conserva la cuenta ligada y todo el historial.
+- La función `piloto` no se guarda: `alcanceService.persona` la deduce de `acceso_portal` cuando la cuenta no tiene función en el módulo. Las sedes son solo la de su ficha y `pilotoId` sale de la sesión, nunca del navegador.
+- Qué puede el piloto: ver solo las tareas asignadas a él (`GET /tareas`, `GET /tareas/:id`, otras dan 404), `GET /mi-ruta?fecha` (su ruta, vehículo, recomendación y salidas; hoy y mañana en la pantalla), marcar su propia salida y regreso el mismo día y registrar el resultado de sus tareas. No corrige resultados, no crea, edita, asigna ni reasigna, y no ve tablero, reportes, movimientos, pilotos, vehículos ni configuración. Si regresa con tareas sin resultado, vuelven a «Asignada» y el encargado las cierra.
+- Pantalla `#/mi-ruta` (para teléfono): día, vehículo con aviso de licencia, recomendación, «Marcar salida / Marcar regreso» con confirmación y tarjetas por tarea con contacto (el teléfono se marca con un toque) y «Registrar resultado». El piloto no tiene «Deshacer»; eso lo hace el encargado.
+- En Administración → Pilotos, el administrador ve «Con acceso» en la lista y, al editar un piloto, el bloque «Acceso al portal» para buscar la cuenta, habilitar o quitar el acceso. Los movimientos registran cada cambio.
+
 ## Reportes (API, fase 5)
 
 - `GET /reportes?desde&hasta&sedes=1,4&depto&piloto&tipo_piloto&tipo&vehiculo&uso`: todo en una respuesta (resumen, comparación con el periodo anterior, zonas, carga por piloto, tipos, sedes y vehículos). El periodo usa la fecha programada y admite hasta un año.

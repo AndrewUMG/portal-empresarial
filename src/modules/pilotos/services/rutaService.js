@@ -11,7 +11,7 @@ const catalogo = require('../repositories/catalogoRepository');
 const movimientos = require('../repositories/movimientoRepository');
 const alcance = require('./alcanceService');
 const { fechaValida } = require('../fechas');
-const { FUNCION } = require('../constantes');
+const { FUNCION, PILOTO } = require('../constantes');
 
 const AVISO_DIAS = 30;
 
@@ -43,6 +43,27 @@ class RutaService {
   async _avisos(pilotoId, vehiculo, pais) {
     const [licencias, aceptadas] = await Promise.all([tareas.licenciasDe(pilotoId), tareas.aceptadasPor(vehiculo.tipo_vehiculo_id, pais)]);
     return avisoDeLicencia(licencias, aceptadas.map(a => a.tipo_licencia));
+  }
+
+  // «Mi ruta»: lo del piloto con acceso, de un día (hoy por defecto). Nunca lee un piloto que mande el navegador.
+  async miRuta(usuario, consulta) {
+    const persona = await alcance.persona(usuario);
+    if (persona.funcion !== PILOTO) throw new ErrorDeNegocio('Esta pantalla es para pilotos con acceso.', 403);
+    const hoy = await personal.hoy();
+    const fecha = fechaValida(consulta.fecha || hoy, 'La fecha no es válida.');
+    const piloto = await personal.obtener(persona.pilotoId);
+    const sede = await catalogo.obtener('sedes', piloto.sede_id);
+    const [lista, ruta, salidas] = await Promise.all([
+      tareas.tareasDelDia(piloto.sede_id, fecha), tareas.ruta(piloto.id, fecha), tareas.salidasDelDia(piloto.sede_id, fecha)
+    ]);
+    const v = ruta && ruta.vehiculo_id ? await vehiculos.obtener(ruta.vehiculo_id) : null;
+    return {
+      piloto: { id: piloto.id, nombre: piloto.nombre, sede: sede.nombre }, fecha, hoy,
+      recomendacion: ruta ? ruta.recomendacion : null,
+      vehiculo: v ? { placa: v.placa, nombre: v.nombre, tipo: v.tipo, aviso: await this._avisos(piloto.id, v, sede.pais) } : null,
+      salidas: salidas.filter(s => s.piloto_id === piloto.id),
+      tareas: lista.filter(t => t.piloto_id === piloto.id)
+    };
   }
 
   // Tablero de un día en una sede: cada piloto disponible con su ruta y tareas.
