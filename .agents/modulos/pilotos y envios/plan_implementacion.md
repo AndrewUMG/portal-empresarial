@@ -85,7 +85,7 @@ Cada fase: rama única `module/pilotos-y-envios` con commits por cambio, pruebas
 2. **Hecha (2026-12-21):** pilotos, licencias, vehículos y pilotos externos (API y pantallas de «Operación de la sede»). Falta ligar el vehículo a la ruta y la alerta de licencia contra el tipo de vehículo, que llegan en la fase 3 (hecha).
 3. Solicitudes, asignación, orden sugerido y vehículo por ruta.
 4. Hoja de ruta, salida, regreso, resultados y reasignación. **Hecha (2026-12-21).**
-5. Reportes, movimientos y exportación.
+5. Reportes, movimientos y exportación. **Hecha (2026-12-21).**
 6. Prueba con una sola sede, sin cuentas de piloto. Corrección y apertura.
 7. «Mi ruta» y acceso de pilotos, uno por uno, cuando el negocio lo apruebe.
 

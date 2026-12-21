@@ -39,6 +39,8 @@ router.post('/rutas/:piloto/:fecha/salida', c.salidaRuta);
 router.post('/rutas/:piloto/:fecha/regreso', c.regresoRuta);
 router.get('/rutas/:piloto/:fecha/hoja', c.hojaDeRuta);
 
+router.get('/reportes', c.reportes);
+
 router.get('/config', c.vista);
 router.get('/config/resumen', c.resumen);
 router.get('/config/usuarios', c.usuarios);

@@ -66,7 +66,7 @@ Reglas: una licencia vencida no bloquea, solo se marca; con tareas abiertas un p
 
 ## Pruebas
 
-Sin pruebas automáticas en el portal: las fases 1 a 4 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
+Sin pruebas automáticas en el portal: las fases 1 a 5 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
 
 ## Solicitudes y asignación (API, fase 3)
 
@@ -83,3 +83,10 @@ Sin pruebas automáticas en el portal: las fases 1 a 4 se verificaron con una ba
 - `POST /tareas/:id/reasignar`: crea otra solicitud (intento + 1, `tarea_origen_id`, creador original) de una no completada; una sola reasignación vigente; la pide quien creó la solicitud o el encargado.
 - `GET /rutas/:piloto/:fecha/hoja`: datos de la hoja de ruta; la pantalla la imprime.
 - Primera etapa: los pilotos no usan el portal; salida, regreso y resultados los registra el encargado (el departamento, el resultado de sus tareas). El acceso del piloto es la fase 7.
+
+## Reportes (API, fase 5)
+
+- `GET /reportes?desde&hasta&sedes=1,4&depto&piloto&tipo_piloto&tipo&vehiculo&uso`: todo en una respuesta (resumen, comparación con el periodo anterior, zonas, carga por piloto, tipos, sedes y vehículos). El periodo usa la fecha programada y admite hasta un año.
+- Zonas: solo completadas y no completadas (hubo visita). Carga y tipos: asignadas, en ruta, completadas y no completadas. `% completadas = completadas ÷ (completadas + no completadas)`. Vehículos: una ruta por piloto, día y vehículo; con primera salida y último regreso.
+- Alcance: el departamento solo ve su departamento; encargado y gerente, sus sedes; el administrador, todas. Quien no tiene función en el módulo recibe 403.
+- La pantalla exporta cada tabla a CSV (se abre en Excel).

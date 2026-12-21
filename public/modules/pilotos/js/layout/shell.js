@@ -62,6 +62,7 @@ export function ajustarMenu(persona) {
   const mostrar = (ruta, visible) => { const el = document.querySelector(`.sidebar-item[data-ruta="${ruta}"]`); if (el) el.hidden = !visible; };
   mostrar('solicitudes', Boolean(persona.funcion) || persona.administrador);
   mostrar('asignacion', persona.administrador || ['encargado', 'gerente'].includes(persona.funcion));
+  mostrar('reportes', Boolean(persona.funcion) || persona.administrador);
   mostrar('admin', persona.administrador || ['encargado', 'gerente'].includes(persona.funcion));
   mostrar('movimientos', persona.veMovimientos);
 }

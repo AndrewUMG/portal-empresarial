@@ -6,6 +6,7 @@ const usuariosService = require('../services/usuariosService');
 const personalService = require('../services/personalService');
 const vehiculosService = require('../services/vehiculosService');
 const tareaService = require('../services/tareaService');
+const reporteService = require('../services/reporteService');
 const resultadoService = require('../services/resultadoService');
 const rutaService = require('../services/rutaService');
 const movimientoService = require('../services/movimientoService');
@@ -62,5 +63,6 @@ module.exports = {
   resultados: accion(200, req => resultadoService.resultados(req.user, req.body && req.body.resultados)),
   reasignarTarea: accion(201, req => resultadoService.reasignar(req.user, idObligatorio(req.params.id), comoObjeto(req.body))),
   hojaDeRuta: accion(200, req => resultadoService.hoja(req.user, idObligatorio(req.params.piloto), req.params.fecha)),
+  reportes: accion(200, req => reporteService.generar(req.user, comoObjeto(req.query))),
   movimientos: accion(200, req => movimientoService.listar(req.user, comoObjeto(req.query)))
 };

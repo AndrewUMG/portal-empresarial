@@ -72,3 +72,6 @@ export const regreso = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${f
 export const resultados = (lista) => pedir(`${BASE}/resultados`, enJson('POST', { resultados: lista }));
 export const reasignarTarea = (id, datos) => pedir(`${BASE}/tareas/${id}/reasignar`, enJson('POST', datos));
 export const hojaDeRuta = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/hoja`);
+
+// Reportes (fase 5)
+export const reportes = (params) => pedir(`${BASE}/reportes${consulta(params)}`);

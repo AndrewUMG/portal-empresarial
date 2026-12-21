@@ -7,6 +7,7 @@ import * as api from './api/pilotosApi.js';
 import { seguirAltoEncabezado, wireAccountMenu, wireSidebar, ajustarMenu, marcarActivo } from './layout/shell.js';
 import { mostrarAdmin } from './views/admin.js';
 import { mostrarSolicitudes } from './views/solicitudes.js';
+import { mostrarReportes } from './views/reportes.js';
 import { mostrarAsignacion } from './views/asignacion.js';
 import { mostrarMovimientos } from './views/movimientos.js';
 import { cargando, mostrarError, sinAcceso, pantallaMensaje } from './views/estados.js';
@@ -34,6 +35,7 @@ async function abrir() {
     const base = { aviso: (mensaje = 'Cambios guardados.') => window.toast?.success('Listo', mensaje) };
     if (nombre === 'solicitudes') vista = persona.funcion || persona.administrador ? await mostrarSolicitudes(cont, persona, base) : sinAcceso(cont);
     else if (nombre === 'asignacion') vista = persona.administrador || ['encargado', 'gerente'].includes(persona.funcion) ? await mostrarAsignacion(cont, persona, base) : sinAcceso(cont);
+    else if (nombre === 'reportes') vista = persona.funcion || persona.administrador ? await mostrarReportes(cont, persona) : sinAcceso(cont);
     else if (nombre === 'admin') vista = await mostrarAdmin(cont, persona, seccion);
     else if (nombre === 'movimientos') vista = persona.veMovimientos ? await mostrarMovimientos(cont) : sinAcceso(cont);
     else if (nombre === 'pendiente') {
