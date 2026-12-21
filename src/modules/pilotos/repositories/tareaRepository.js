@@ -169,6 +169,31 @@ class TareaRepository {
     await tx.query('UPDATE pil_tareas SET estado = ?, version = version + 1 WHERE id = ?', [estado, id], 'pilotos_tareas:estado_masivo');
   }
 
+  // Deshacer: solo la última salida del día y dentro de VENTANA_DESHACER minutos.
+  async ultimaSalida(pilotoId, fecha) {
+    const filas = await db.query(
+      'SELECT id, hora_regreso IS NULL AS abierta, TIMESTAMPDIFF(MINUTE, COALESCE(hora_regreso, hora_salida), NOW()) AS minutos FROM pil_salidas WHERE piloto_id = ? AND fecha = ? ORDER BY id DESC LIMIT 1',
+      [pilotoId, fecha], 'pilotos_tareas:ultima_salida');
+    return filas[0] || null;
+  }
+
+  async conResultado(tx, pilotoId, fecha) {
+    const filas = await tx.query("SELECT COUNT(*) AS n FROM pil_tareas WHERE piloto_id = ? AND fecha = ? AND estado IN ('completada','no_completada')", [pilotoId, fecha], 'pilotos_tareas:con_resultado');
+    return Number(filas[0].n);
+  }
+
+  borrarSalida(tx, id) { return tx.query('DELETE FROM pil_salidas WHERE id = ?', [id], 'pilotos_tareas:borrar_salida'); }
+
+  reabrirSalida(tx, id) { return tx.query('UPDATE pil_salidas SET hora_regreso = NULL, regreso_por = NULL WHERE id = ?', [id], 'pilotos_tareas:reabrir_salida'); }
+
+  asignadasDeRuta(tx, pilotoId, fecha) {
+    return tx.query("SELECT id FROM pil_tareas WHERE piloto_id = ? AND fecha = ? AND estado = 'asignada'", [pilotoId, fecha], 'pilotos_tareas:asignadas_ruta');
+  }
+
+  enRutaDeRuta(tx, pilotoId, fecha) {
+    return tx.query("SELECT id FROM pil_tareas WHERE piloto_id = ? AND fecha = ? AND estado = 'en_ruta'", [pilotoId, fecha], 'pilotos_tareas:en_ruta_ruta');
+  }
+
   async motivoActivo(id) {
     const filas = await db.query('SELECT id, nombre FROM pil_motivos WHERE id = ? AND activo = 1', [id], 'pilotos_tareas:motivo');
     return filas[0] || null;

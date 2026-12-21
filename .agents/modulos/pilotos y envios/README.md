@@ -79,6 +79,8 @@ Sin pruebas automáticas en el portal: las fases 1 a 5 se verificaron con una ba
 ## Salida, regreso y resultados (API, fase 4)
 
 - `POST /rutas/:piloto/:fecha/salida`: solo el día de la ruta; pasa las asignadas a «En ruta»; una sola salida abierta por piloto. `POST .../regreso`: cierra la salida y lo que no tiene resultado vuelve a «Asignada».
+- Deshacer: `POST .../deshacer-salida` (tareas «En ruta» vuelven a «Asignada» y se borra la salida; no si ya hay resultados) y `POST .../deshacer-regreso` (reabre la última salida y las «Asignada» vuelven a «En ruta»). Solo la última salida del día y dentro de 15 minutos (`VENTANA_DESHACER` en `resultadoService`); queda en el historial y en Movimientos.
+- Pantalla de Asignación: el orden de la ruta y la recomendación se guardan solos (con «Deshacer» del último cambio); salida y regreso piden confirmación y ofrecen «Deshacer» 15 segundos. El formulario de solicitud va por secciones rotuladas (Tarea, Destino, Contacto, Detalles, Asignación); la que no aplica al tipo elegido se oculta.
 - `POST /resultados` `{resultados:[{id, estado, motivoId, recibe, monto, nota, version}]}`: de 1 a 50, todo o nada. «No completada» exige motivo del catálogo; el monto solo en tipos que lo usan; guarda el vehículo de la ruta (una corrección conserva el anterior). No se pide foto ni firma.
 - `POST /tareas/:id/reasignar`: crea otra solicitud (intento + 1, `tarea_origen_id`, creador original) de una no completada; una sola reasignación vigente; la pide quien creó la solicitud o el encargado.
 - `GET /rutas/:piloto/:fecha/hoja`: datos de la hoja de ruta; la pantalla la imprime.

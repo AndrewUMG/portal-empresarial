@@ -13,6 +13,7 @@ const tareaService = require('./tareaService');
 const { fechaValida, horaValida } = require('../fechas');
 const { FUNCION } = require('../constantes');
 
+const VENTANA_DESHACER = 15; // minutos para deshacer una salida o un regreso
 const CONFLICTO = 'Otra persona cambió esta tarea. Recarga para ver lo último.';
 const limpio = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -61,6 +62,43 @@ class ResultadoService {
       await movimientos.registrar(tx, { usuarioId: usuario.id, sedeId: piloto.sede_id, entidad: 'salidas', entidadId: pilotoId, accion: `Registró el regreso de ${piloto.nombre} (${dia}).` });
     });
     return { pilotoId, fecha: dia, pendientes };
+  }
+
+  // Deshacer la salida: las tareas «En ruta» vuelven a «Asignada». Solo la última salida, sin resultados y dentro de la ventana.
+  async deshacerSalida(usuario, pilotoId, fecha) {
+    const piloto = await this._gestor(usuario, pilotoId);
+    const dia = fechaValida(fecha, 'La fecha no es válida.');
+    const ultima = await tareas.ultimaSalida(pilotoId, dia);
+    if (!ultima || !Number(ultima.abierta)) throw new ErrorDeNegocio('No hay una salida abierta para deshacer.', 409);
+    if (Number(ultima.minutos) > VENTANA_DESHACER) throw new ErrorDeNegocio(`Solo se puede deshacer dentro de los primeros ${VENTANA_DESHACER} minutos.`, 409);
+    await db.transaccion(async (tx) => {
+      if (await tareas.conResultado(tx, pilotoId, dia)) throw new ErrorDeNegocio('Ya hay resultados registrados; no se puede deshacer la salida.', 409);
+      for (const t of await tareas.enRutaDeRuta(tx, pilotoId, dia)) {
+        await tareas.cambiarEstadoMasivo(tx, t.id, 'asignada');
+        await tareas.registrar(tx, t.id, usuario.id, 'Se deshizo la salida; vuelve a Asignada.');
+      }
+      await tareas.borrarSalida(tx, ultima.id);
+      await movimientos.registrar(tx, { usuarioId: usuario.id, sedeId: piloto.sede_id, entidad: 'salidas', entidadId: pilotoId, accion: `Deshizo la salida de ${piloto.nombre} (${dia}).` });
+    });
+    return { pilotoId, fecha: dia };
+  }
+
+  // Deshacer el regreso: reabre la última salida y las tareas «Asignada» vuelven a «En ruta».
+  async deshacerRegreso(usuario, pilotoId, fecha) {
+    const piloto = await this._gestor(usuario, pilotoId);
+    const dia = fechaValida(fecha, 'La fecha no es válida.');
+    const ultima = await tareas.ultimaSalida(pilotoId, dia);
+    if (!ultima || Number(ultima.abierta)) throw new ErrorDeNegocio('No hay un regreso para deshacer.', 409);
+    if (Number(ultima.minutos) > VENTANA_DESHACER) throw new ErrorDeNegocio(`Solo se puede deshacer dentro de los primeros ${VENTANA_DESHACER} minutos.`, 409);
+    await db.transaccion(async (tx) => {
+      await tareas.reabrirSalida(tx, ultima.id);
+      for (const t of await tareas.asignadasDeRuta(tx, pilotoId, dia)) {
+        await tareas.cambiarEstadoMasivo(tx, t.id, 'en_ruta');
+        await tareas.registrar(tx, t.id, usuario.id, 'Se deshizo el regreso; vuelve a En ruta.');
+      }
+      await movimientos.registrar(tx, { usuarioId: usuario.id, sedeId: piloto.sede_id, entidad: 'salidas', entidadId: pilotoId, accion: `Deshizo el regreso de ${piloto.nombre} (${dia}).` });
+    });
+    return { pilotoId, fecha: dia };
   }
 
   // Uno o varios resultados (regreso de ruta). Todo o nada.

@@ -42,7 +42,8 @@ export async function mostrarMovimientos(cont) {
   }
 
   montar(cont, h('div', { class: 'plt-pagina-titulo' }, h('div', {}, h('h1', { text: 'Movimientos' }), h('p', { text: 'Registro de los cambios del módulo.' }))),
-    h('div', { class: 'plt-filtros' }, buscador, desde, hasta), zona);
+    h('div', { class: 'plt-filtros plt-filtros--fechas' }, buscador,
+      h('label', { class: 'plt-fecha-campo' }, h('span', { text: 'Desde' }), desde), h('label', { class: 'plt-fecha-campo' }, h('span', { text: 'Hasta' }), hasta)), zona);
   montar(zona, cargando());
   await cargar(false);
   return {};

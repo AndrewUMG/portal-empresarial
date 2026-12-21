@@ -4,7 +4,7 @@ import { h, icono, montar } from '../utils/dom.js';
 import * as api from '../api/pilotosApi.js';
 import { linea, area, select, casilla, validar } from '../components/campos.js';
 import { abrirHoja } from '../components/modal.js';
-import { cabecera, chip, doble, tabla, aviso } from './piezas.js';
+import { titulo, chip, doble, tabla, aviso } from './piezas.js';
 import { boton, vacio, cargando } from './estados.js';
 import { hoyISO, diaMes, diaSemana, mayuscula, fechaHora } from '../utils/formato.js';
 import { sinRebote } from '../utils/dom.js';
@@ -35,7 +35,7 @@ export async function abrirFormulario(ctx, { tarea, base, alGuardar }) {
   const sedes = cat.sedes.filter(s => persona.sedes.includes(s.id));
   const origen = tarea || base || {};
   const sede = select('Sede', sedes.map(s => ({ valor: s.id, texto: s.nombre })), { vacio: null, valor: origen.sede_id || sedes[0].id, obligatorio: true });
-  const depto = select('Departamento', [], { vacio: 'A nombre propio (Encargado de pilotos)' });
+  const depto = select('Departamento que lo pide', [], { vacio: 'Ninguno: lo pide la sede', ayuda: 'Elige el departamento si la solicitud es de uno; si no, déjalo así.' });
   const tipo = select('Tipo de tarea', cat.tipos.filter(t => t.activo || (tarea && t.id === tarea.tipo_id)).map(t => ({ valor: t.id, texto: t.nombre })), { valor: origen.tipo_id || '', obligatorio: true });
   const fecha = linea('Fecha', { tipo: 'date', obligatorio: true, valor: origen.fecha && origen.fecha >= hoyISO() ? origen.fecha : hoyISO() });
   fecha.control.min = hoyISO();
@@ -72,6 +72,7 @@ export async function abrirFormulario(ctx, { tarea, base, alGuardar }) {
     alternar(origenSede, Boolean(t.usa_origen)); alternar(monto, Boolean(t.usa_monto)); alternar(motivoDev, Boolean(t.es_devolucion));
     alternar(depto, esEncargado);
     alternar(piloto, esEncargado && !tarea);
+    secciones.forEach(({ caja, campos }) => { caja.hidden = campos.every(c => c.el.hidden); });
     if (esEncargado && !tarea) {
       const ofrecidos = pilotos.filter(p => String(p.sede_id) === sede.valor() && p.activo && (!p.externo || (p.contratado || []).includes(fecha.valor())));
       piloto.opciones(ofrecidos.map(p => ({ valor: p.id, texto: `${p.nombre}${p.externo ? ' (externo)' : ''}` })), piloto.valor());
@@ -79,11 +80,21 @@ export async function abrirFormulario(ctx, { tarea, base, alGuardar }) {
   }
   if (esEncargado && !tarea) pilotos = [...await api.pilotos(), ...await api.externos()];
   [sede, tipo, fecha].forEach(c => c.control.addEventListener('change', refrescar));
+  // Cada bloque se rotula con lo que se llena en él; el que no aplica al tipo elegido se oculta.
+  const bloque = (nombre, simbolo, campos) => {
+    const caja = h('section', { class: 'plt-seccion' }, h('h3', { class: 'plt-seccion-titulo' }, icono(simbolo), nombre), h('div', { class: 'plt-grid-form' }, campos.map(c => c.el)));
+    return { caja, campos };
+  };
+  const secciones = [
+    bloque('Tarea', 'clipboard-outline', [sede, depto, tipo, fecha, hora, urgente]),
+    bloque('Destino', 'location-outline', [punto, entregar, lugar, zona, direccion, origenSede]),
+    bloque('Contacto', 'call-outline', [contacto, telefono]),
+    bloque('Detalles', 'document-text-outline', [monto, motivoDev, numeroOrden, instrucciones]),
+    bloque('Asignación', 'person-outline', [piloto])
+  ];
   refrescar();
   if (origen.departamento_id) depto.poner(origen.departamento_id);
-
-  const cuerpo = h('div', { class: 'plt-grid-form' }, [sede.el, depto.el, tipo.el, fecha.el, hora.el, urgente.el, punto.el, entregar.el, lugar.el, zona.el, direccion.el,
-    contacto.el, telefono.el, origenSede.el, monto.el, motivoDev.el, numeroOrden.el, instrucciones.el, piloto.el]);
+  const cuerpo = h('div', { class: 'plt-form-secciones' }, secciones.map(x => x.caja));
   abrirHoja({
     titulo: tarea ? `Editar solicitud #${tarea.id}` : (base ? 'Recoger devolución' : 'Nueva solicitud'), contenido: cuerpo, ancho: 'lg', alta: true,
     acciones: [{
@@ -116,7 +127,7 @@ function pedirMotivo(titulo, texto, obligatorio, enviar) {
     alHacerClic: async () => { if (!validar([[motivo, 'Escribe el motivo.', !obligatorio || Boolean(motivo.valor())]])) return false; await enviar(motivo.valor()); } }] });
 }
 
-async function elegirAsignacion(ctx, t, alTerminar) {
+export async function elegirAsignacion(ctx, t, alTerminar) {
   const sedeId = t.sede_id;
   const [internos, externos] = await Promise.all([api.pilotos(sedeId), api.externos(sedeId)]);
   const fecha = linea('Fecha', { tipo: 'date', valor: t.fecha }); fecha.control.min = hoyISO();
@@ -191,7 +202,7 @@ export async function mostrarSolicitudes(cont, persona, ctxBase) {
   const datos = await api.catalogos();
   const sedes = datos.sedes.filter(s => persona.sedes.includes(s.id));
   let resultado = { filas: [], total: 0, porPagina: 50 };
-  const zona = h('div', {});
+  const zona = h('div', { class: 'plt-zona' });
   const cuerpo = h('div', {});
 
   const cargar = async () => {
@@ -209,6 +220,7 @@ export async function mostrarSolicitudes(cont, persona, ctxBase) {
       ['Tarea', filaTarea], ['Fecha', t => doble(fechaCorta(t.fecha), t.hora_limite ? `antes de ${t.hora_limite}` : '')], ['Estado', t => h('div', { class: 'plt-chips' }, chipEstado(t.estado), t.urgente ? chip('Urgente', 'alerta') : null)],
       ['Piloto', t => t.piloto || t.piloto_sugerido ? doble(t.piloto || '—', !t.piloto && t.piloto_sugerido ? `Sugerido: ${t.piloto_sugerido}` : '') : '—']
     ], filas, {
+      abrir: t => abrirDetalle(ctx, t.id, refrescar),
       acciones: t => [boton('Ver', () => abrirDetalle(ctx, t.id, refrescar), false)],
       tarjeta: t => [h('div', { class: 'plt-tarjeta-cab' }, filaTarea(t), chipEstado(t.estado)),
         h('p', { class: 'plt-tenue', text: `${fechaCorta(t.fecha)}${t.hora_limite ? ` · antes de ${t.hora_limite}` : ''}${t.piloto ? ` · ${t.piloto}` : ''}` })]
@@ -218,7 +230,8 @@ export async function mostrarSolicitudes(cont, persona, ctxBase) {
       boton('Siguiente', () => { estado.pagina++; cargar(); }, false, { disabled: estado.pagina >= paginas })) : null);
   }
 
-  const busqueda = linea('Buscar', { placeholder: 'Lugar, contacto, orden o número', valor: estado.texto, max: 60 });
+  const busqueda = linea('Buscar solicitud', { placeholder: 'Buscar por lugar, contacto, orden o número', valor: estado.texto, max: 60 });
+  busqueda.el.classList.add('plt-busqueda'); busqueda.el.querySelector('label').classList.add('plt-oculto');
   busqueda.control.addEventListener('input', sinRebote(() => { estado.texto = busqueda.valor(); estado.pagina = 1; cargar(); }, 350));
   const filtros = () => h('div', { class: 'plt-chips', role: 'tablist', 'aria-label': 'Estado' }, FILTROS.map(([valor, texto]) => h('button', {
     type: 'button', role: 'tab', 'aria-selected': String(valor === estado.filtro), class: `plt-filtro${valor === estado.filtro ? ' plt-filtro--activo' : ''}`,
@@ -229,8 +242,9 @@ export async function mostrarSolicitudes(cont, persona, ctxBase) {
     onclick: () => { estado.sede = String(s.id); estado.pagina = 1; pintarEncabezado(); cargar(); }
   }, s.nombre))));
   function pintarEncabezado() {
-    montar(zona, cabecera('Solicitudes', persona.funcion === 'departamento' ? 'Las tareas que pides para tu departamento.' : 'Todas las solicitudes de tus sedes.',
-      puedeCrear(persona) ? boton('Nueva solicitud', () => abrirFormulario(ctx, { alGuardar: refrescar }), true) : null), filtros(), filtroSede(), busqueda.el);
+    montar(zona, titulo('Solicitudes', persona.funcion === 'departamento' ? 'Las tareas que pides para tu departamento.' : 'Todas las solicitudes de tus sedes.',
+      puedeCrear(persona) ? boton('Nueva solicitud', () => abrirFormulario(ctx, { alGuardar: refrescar }), true) : null),
+    h('div', { class: 'plt-barra' }, busqueda.el, filtros(), filtroSede()));
   }
   pintarEncabezado();
   montar(cont, zona, cuerpo);

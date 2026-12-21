@@ -69,6 +69,8 @@ export const vehiculoDeRuta = (pilotoId, fecha, vehiculoId) => pedir(`${BASE}/ru
 // Salida, regreso, resultados y hoja de ruta (fase 4)
 export const salida = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/salida`, enJson('POST', {}));
 export const regreso = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/regreso`, enJson('POST', {}));
+export const deshacerSalida = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/deshacer-salida`, enJson('POST', {}));
+export const deshacerRegreso = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/deshacer-regreso`, enJson('POST', {}));
 export const resultados = (lista) => pedir(`${BASE}/resultados`, enJson('POST', { resultados: lista }));
 export const reasignarTarea = (id, datos) => pedir(`${BASE}/tareas/${id}/reasignar`, enJson('POST', datos));
 export const hojaDeRuta = (pilotoId, fecha) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/hoja`);

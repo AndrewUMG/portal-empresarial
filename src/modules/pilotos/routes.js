@@ -37,6 +37,8 @@ router.post('/tareas/:id/reasignar', c.reasignarTarea);
 router.post('/resultados', c.resultados);
 router.post('/rutas/:piloto/:fecha/salida', c.salidaRuta);
 router.post('/rutas/:piloto/:fecha/regreso', c.regresoRuta);
+router.post('/rutas/:piloto/:fecha/deshacer-salida', c.deshacerSalidaRuta);
+router.post('/rutas/:piloto/:fecha/deshacer-regreso', c.deshacerRegresoRuta);
 router.get('/rutas/:piloto/:fecha/hoja', c.hojaDeRuta);
 
 router.get('/reportes', c.reportes);
