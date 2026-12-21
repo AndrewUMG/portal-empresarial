@@ -1,0 +1,55 @@
+# Pilotos y Envíos (`pilotos`)
+
+Tareas de reparto de la empresa: los departamentos piden entregas, cobros, recogidas y devoluciones; el encargado de cada sede las asigna a pilotos, define su vehículo y orden de ruta, registra salida, regreso y resultado. Los gerentes supervisan. Reportes por sede, piloto, zona, tipo y vehículo.
+
+**Estado:** mockup aprobado (2026-12-21). Fase 1 hecha en la rama `module/pilotos-y-envios`: migración `pilotos_nucleo` (todas las tablas), permisos, API de configuración y movimientos. Faltan las pantallas y las fases 2 a 5 (`plan_implementacion.md`).
+
+## Dónde está todo
+
+| Qué | Dónde |
+|---|---|
+| Especificación (reglas, flujos, tablas, API, reportes, pruebas de aceptación) | `documentacion/modulo-pilotos-especificacion.md` (v9) |
+| Prototipo de pantallas y hoja de ruta | `documentacion/prototipo-pilotos.html` |
+| Plan, decisiones y adaptación al portal | `plan_implementacion.md` |
+
+La spec y el prototipo son la fuente de las reglas de negocio. Si el comportamiento cambia, se actualiza esa documentación junto con el código.
+
+## Resumen de reglas
+
+- Estados de una tarea: Por revisar, Devuelta, Asignada, En ruta, Completada, No completada, Cancelada.
+- Solo el encargado asigna; el piloto que propone el departamento es una sugerencia.
+- Una tarea no completada se reasigna creando una tarea nueva (`intento + 1`), sin reabrir la anterior.
+- Una licencia vencida o que no corresponde al vehículo genera una alerta, no bloquea.
+- Sin foto, firma ni comprobante de entrega.
+- Los pilotos no usan el portal en la etapa 1; trabajan con la hoja de ruta. El acceso se habilita piloto por piloto después.
+- Los datos se separan por sede y se validan en el servidor.
+
+## Decisión del dueño sobre la spec
+
+Se **elimina «dejar a cargo»** (persona a cargo cuando falta el encargado): sin `pil_encargos`, sin `a_cargo` en historial ni movimientos. Una ausencia se cubre dando la función de encargado a otra persona con su propia cuenta.
+
+## Permisos y funciones
+
+- Portal: `pilotos.ver` (entrar al módulo) y `pilotos.administrar` (configurar y ver todas las sedes). La migración se los da al Administrador; `pilotos.ver` se da a los demás roles en Administración Central → Roles.
+- Módulo: la función de cada persona (`encargado`, `departamento`, `gerente`) y sus sedes están en `pil_usuarios` y `pil_usuario_sede`; deciden qué puede hacer según la tabla de la spec §2. El administrador no se guarda: se deduce del permiso.
+- Un usuario con función pero sin `pilotos.ver` en su rol aparece con «Falta permiso» en Usuarios y funciones.
+
+## Configuración (API)
+
+Bajo `/api/pilotos`, todo en el servidor según función y sedes:
+
+| Ruta | Uso |
+|---|---|
+| `GET /yo`, `GET /catalogos` | Función, sedes y listas activas para los formularios (solo las sedes de la persona) |
+| `GET /config`, `GET /config/resumen` | Todo lo configurable y los pendientes (solo administrador) |
+| `POST /config/:catalogo`, `PUT /config/:catalogo/:id` | `sedes`, `departamentos`, `zonas`, `motivos`, `motivos-devolucion`, `tipos`, `tipos-vehiculo`, `puntos-recoleccion`. Nada se borra: se desactiva |
+| `PUT /config/sedes/:id/departamentos`, `PUT /config/departamentos/:id/sedes` | Matriz de departamentos por sede, en las dos vistas |
+| `PUT /config/tipos-vehiculo/:id/licencias` | Licencias que acepta un tipo de vehículo en un país |
+| `GET /config/usuarios`, `/candidatos`, `PUT /config/usuarios/:id` | Función y sedes de cuentas ya existentes |
+| `GET /movimientos` | Cambios de configuración (administrador: todos; encargado y gerente: sus sedes) |
+
+Reglas que impone el servidor: una sede solo en países de `paises` con moneda; no cambia de país si tiene tareas; cada sede conserva al menos un departamento; un departamento con usuarios activos en una sede no se quita de ella; debe haber siempre un tipo de tarea activo para recoger producto y otro para devolución; un punto de recolección usa una zona de su mismo país.
+
+## Pruebas
+
+Sin pruebas automáticas en el portal: la fase 1 se verificó con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
