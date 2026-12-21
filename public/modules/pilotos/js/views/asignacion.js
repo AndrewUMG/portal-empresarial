@@ -9,6 +9,7 @@ import { cabecera, chip, doble, aviso, plural } from './piezas.js';
 import { boton, vacio, cargando } from './estados.js';
 import { hoyISO, sumarDias, diaMes, diaSemana, mayuscula } from '../utils/formato.js';
 import { chipEstado, abrirDetalle } from './solicitudes.js';
+import { abrirResultado, abrirHojaDeRuta } from './resultados.js';
 
 const vista = { sede: '', fecha: '' };
 const NIVEL = { rojo: 'alerta', amarillo: 'atencion', verde: 'exito' };
@@ -51,6 +52,7 @@ export async function mostrarAsignacion(cont, persona, base) {
       h('span', { class: 'plt-orden', text: abierta ? String(i + 1) : '✓' }),
       h('button', { type: 'button', class: 'plt-enlace', onclick: () => abrirDetalle(ctx, t.id, cargar) }, doble(`${t.tipo} · ${t.lugar}`, `${t.zona}${t.hora_limite ? ` · antes de ${t.hora_limite}` : ''}`)),
       chipEstado(t.estado),
+      gestiona && abierta && t.fecha <= hoyISO() ? boton('Resultado', () => abrirResultado(ctx, t, cargar), false) : null,
       gestiona && abierta ? h('span', { class: 'plt-botones' },
         h('button', { type: 'button', class: 'plt-icono-boton', 'aria-label': 'Subir', disabled: i === 0, onclick: () => moverTarea(i, -1) }, icono('chevron-up-outline')),
         h('button', { type: 'button', class: 'plt-icono-boton', 'aria-label': 'Bajar', disabled: i === lista.length - 1, onclick: () => moverTarea(i, 1) }, icono('chevron-down-outline'))) : null);
@@ -77,9 +79,16 @@ export async function mostrarAsignacion(cont, persona, base) {
     recom.control.addEventListener('input', () => { guardar.hidden = false; });
     pintarLista();
     const v = p.vehiculo;
+    const abierta = p.salidas.find(s => !s.hora_regreso);
+    const esHoy = vista.fecha === hoyISO();
+    const registrar = async (fn, mensaje) => { try { await fn(); ctx.aviso(mensaje); await cargar(); } catch (e) { window.toast?.error('No se pudo registrar', e.message); await cargar().catch(() => {}); } };
+    const salidaBtn = gestiona && esHoy && !abierta && orden.some(t => t.estado === 'asignada') ? boton('Registrar salida', () => registrar(() => api.salida(p.id, vista.fecha), 'Salida registrada.'), false) : null;
+    const regresoBtn = gestiona && abierta ? boton('Registrar regreso', () => registrar(() => api.regreso(p.id, vista.fecha), 'Regreso registrado.'), false) : null;
     return h('section', { class: 'plt-card plt-piloto-tarjeta' },
       h('div', { class: 'plt-piloto-cab' }, doble(p.nombre, `${plural(orden.length, 'tarea abierta', 'tareas abiertas')}${p.externo ? ' · Externo' : ''}`),
         gestiona ? boton(v ? 'Cambiar vehículo' : 'Elegir vehículo', () => elegirVehiculo(p), false) : null),
+      p.salidas.length ? h('p', { class: 'plt-tenue', text: p.salidas.map(s => `Salida ${s.hora_salida || '—'} · ${s.hora_regreso ? `regreso ${s.hora_regreso}` : 'en ruta'}`).join(' | ') }) : null,
+      h('div', { class: 'plt-botones' }, salidaBtn, regresoBtn, p.tareas.length ? boton('Hoja de ruta', () => abrirHojaDeRuta(p, vista.fecha), false) : null),
       h('div', { class: 'plt-vehiculo' }, icono('car-outline'), v ? h('span', {}, `${v.nombre} · ${v.placa}${v.propio ? ' (propio)' : ''} `, chip(v.aviso.mensaje, NIVEL[v.aviso.nivel])) : h('span', { class: 'plt-tenue', text: 'Sin vehículo definido' })),
       p.tareas.length ? lista : h('p', { class: 'plt-tenue', text: 'Sin tareas este día.' }),
       p.tareas.length ? recom.el : null, guardar);

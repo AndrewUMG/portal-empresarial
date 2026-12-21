@@ -8,6 +8,7 @@ import { cabecera, chip, doble, tabla, aviso } from './piezas.js';
 import { boton, vacio, cargando } from './estados.js';
 import { hoyISO, diaMes, diaSemana, mayuscula, fechaHora } from '../utils/formato.js';
 import { sinRebote } from '../utils/dom.js';
+import { abrirResultado, abrirReasignar } from './resultados.js';
 
 const ESTADOS = {
   por_revisar: ['Por revisar', 'atencion'], devuelta: ['Devuelta', 'alerta'], asignada: ['Asignada', 'info'], en_ruta: ['En ruta', 'info'],
@@ -157,7 +158,10 @@ export async function abrirDetalle(ctx, id, alCambiar) {
         dato('Contacto', [t.contacto, t.telefono].filter(Boolean).join(' · ')), dato('Departamento', t.departamento || 'Encargado de pilotos'),
         dato('Origen', t.origen), dato('Entregar en', t.entregar_en), dato('Número de orden', t.numero_orden), dato('Motivo de devolución', t.motivo_devolucion),
         dato('Monto', t.monto === null ? '' : String(t.monto)), dato('Piloto', t.piloto), dato('Piloto sugerido', t.piloto_sugerido), dato('Instrucciones', t.instrucciones),
-        dato('Solicitó', `${t.creado_por_nombre} · ${fechaHora(t.creado_en)}`)]),
+        dato('Solicitó', `${t.creado_por_nombre} · ${fechaHora(t.creado_en)}`),
+        dato('Resultado', t.res_fecha ? `${t.estado === 'completada' ? 'Completada' : 'No completada'}${t.res_motivo ? ` (${t.res_motivo})` : ''} · ${t.res_usuario} · ${fechaHora(t.res_fecha)}` : ''),
+        dato('Quién recibió', t.res_recibe), dato('Monto cobrado', t.res_monto === null || t.res_monto === undefined ? '' : String(t.res_monto)), dato('Nota del resultado', t.res_nota),
+        dato('Vehículo', t.vehiculo_placa), dato('Reasignación', t.reasignada ? 'Ya tiene una reasignación vigente.' : '')]),
       h('h4', { class: 'plt-subtitulo', text: 'Historial' }),
       h('ol', { class: 'plt-historial' }, t.historial.map(x => h('li', {}, h('strong', { text: x.usuario }), h('span', { text: x.accion }), h('time', { text: fechaHora(x.fecha) }))))),
     acciones: []
@@ -172,6 +176,9 @@ export async function abrirDetalle(ctx, id, alCambiar) {
     p.devolver && ['Devolver', 'ghost', () => pedirMotivo('Devolver al departamento', 'Dile qué debe corregir.', true, async (motivo) => { await api.accionTarea(t.id, 'devolver', { motivo, version: t.version }); ctx.aviso('Solicitud devuelta.'); await cierra(); })],
     p.quitarPiloto && ['Quitar piloto', 'ghost', () => pedirMotivo('Quitar al piloto', 'La tarea vuelve a revisión.', false, async (motivo) => { await api.accionTarea(t.id, 'quitar-piloto', { motivo, version: t.version }); ctx.aviso('Piloto quitado.'); await cierra(); })],
     p.pasarASede && ['Pasar a otra sede', 'ghost', () => elegirSede(ctx, t, cat, cierra)],
+    p.resultado && ['Registrar resultado', 'primary', () => abrirResultado(ctx, t, cierra)],
+    p.corregir && ['Corregir resultado', 'ghost', () => abrirResultado(ctx, t, cierra)],
+    p.reasignar && ['Reasignar', 'primary', () => abrirReasignar(ctx, t, cierra)],
     p.cancelar && ['Cancelar solicitud', 'danger', () => pedirMotivo('Cancelar la solicitud', 'La cancelación es definitiva.', true, async (motivo) => { await api.accionTarea(t.id, 'cancelar', { motivo, version: t.version }); ctx.aviso('Solicitud cancelada.'); await cierra(); })]
   ].filter(Boolean);
   acciones.forEach(([texto, tipo, fn]) => pie.insertBefore(h('button', { class: `btn ${tipo === 'primary' ? 'btn--primary' : (tipo === 'danger' ? 'btn--danger' : 'btn--ghost')}`, type: 'button', text: texto, onclick: cerrarYSeguir(fn) }), pie.firstChild));

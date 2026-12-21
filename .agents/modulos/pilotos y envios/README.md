@@ -66,7 +66,7 @@ Reglas: una licencia vencida no bloquea, solo se marca; con tareas abiertas un p
 
 ## Pruebas
 
-Sin pruebas automáticas en el portal: las fases 1, 2 y 3 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
+Sin pruebas automáticas en el portal: las fases 1 a 4 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
 
 ## Solicitudes y asignación (API, fase 3)
 
@@ -75,3 +75,11 @@ Sin pruebas automáticas en el portal: las fases 1, 2 y 3 se verificaron con una
 - `GET /asignacion?sede&fecha`: tablero del día (pilotos con su ruta, recomendación, vehículo y las por revisar).
 - `PUT /rutas/:piloto/:fecha/orden` (orden y recomendación) y `PUT /rutas/:piloto/:fecha/vehiculo`; `GET /vehiculos/disponibles`. El vehículo no puede estar en taller ni en la ruta de otro piloto ese día; la licencia que no corresponde avisa pero no bloquea.
 - Pendiente de pantalla: proponer piloto sugerido desde el formulario (la API ya lo acepta con `pilotoSugeridoId`).
+
+## Salida, regreso y resultados (API, fase 4)
+
+- `POST /rutas/:piloto/:fecha/salida`: solo el día de la ruta; pasa las asignadas a «En ruta»; una sola salida abierta por piloto. `POST .../regreso`: cierra la salida y lo que no tiene resultado vuelve a «Asignada».
+- `POST /resultados` `{resultados:[{id, estado, motivoId, recibe, monto, nota, version}]}`: de 1 a 50, todo o nada. «No completada» exige motivo del catálogo; el monto solo en tipos que lo usan; guarda el vehículo de la ruta (una corrección conserva el anterior). No se pide foto ni firma.
+- `POST /tareas/:id/reasignar`: crea otra solicitud (intento + 1, `tarea_origen_id`, creador original) de una no completada; una sola reasignación vigente; la pide quien creó la solicitud o el encargado.
+- `GET /rutas/:piloto/:fecha/hoja`: datos de la hoja de ruta; la pantalla la imprime.
+- Primera etapa: los pilotos no usan el portal; salida, regreso y resultados los registra el encargado (el departamento, el resultado de sus tareas). El acceso del piloto es la fase 7.

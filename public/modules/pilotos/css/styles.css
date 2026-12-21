@@ -529,3 +529,14 @@ p.plt-sugerencia { cursor: default; color: var(--color-text-secondary); }
 }
 .plt-piloto-tarjeta .btn[hidden], .plt-card .btn[hidden] { display: none; }
 .plt-dia-barra { margin-top: 12px; }
+
+/* ---------- Hoja de ruta ---------- */
+.plt-hoja-lista { list-style: none; display: grid; gap: 12px; padding: 0; margin-top: 12px; }
+.plt-hoja-fila { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+.plt-recomendacion { padding: 8px 12px; background: var(--color-surface-muted); border-radius: 8px; margin-top: 8px; }
+@media print {
+  body.plt-imprimiendo > *:not(#modals-root) { display: none !important; }
+  body.plt-imprimiendo .modal-overlay { position: static; background: none; }
+  body.plt-imprimiendo .modal-box { box-shadow: none; max-height: none; width: 100%; max-width: none; }
+  body.plt-imprimiendo .modal-header, body.plt-imprimiendo .modal-footer { display: none; }
+}

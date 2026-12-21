@@ -52,9 +52,10 @@ class RutaService {
     if (!persona.sedes.includes(sedeId)) throw new ErrorDeNegocio('Esa sede no es de tu alcance.', 403);
     const fecha = fechaValida(consulta.fecha || await personal.hoy(), 'La fecha no es válida.');
     const sede = await catalogo.obtener('sedes', sedeId);
-    const [pilotos, lista, rutas, cola] = await Promise.all([
+    const [pilotos, lista, rutas, cola, salidas] = await Promise.all([
       tareas.pilotosDelDia(sedeId, fecha), tareas.tareasDelDia(sedeId, fecha), tareas.rutas(sedeId, fecha),
-      tareas.listar({ sedes: [sedeId], departamentoId: null, desde: null, hasta: null, estados: ['por_revisar'], pagina: 1 })
+      tareas.listar({ sedes: [sedeId], departamentoId: null, desde: null, hasta: null, estados: ['por_revisar'], pagina: 1 }),
+      tareas.salidasDelDia(sedeId, fecha)
     ]);
     const salida = [];
     for (const p of pilotos) {
@@ -63,6 +64,7 @@ class RutaService {
       salida.push({
         ...p, recomendacion: ruta.recomendacion || null,
         vehiculo: v ? { id: v.id, placa: v.placa, nombre: v.nombre, tipo: v.tipo, propio: Boolean(v.propietario_piloto_id), aviso: await this._avisos(p.id, v, sede.pais) } : null,
+        salidas: salidas.filter(s => s.piloto_id === p.id),
         tareas: lista.filter(t => t.piloto_id === p.id)
       });
     }

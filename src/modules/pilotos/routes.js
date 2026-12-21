@@ -33,6 +33,12 @@ router.get('/vehiculos/disponibles', c.vehiculosDisponibles);
 router.put('/rutas/:piloto/:fecha/orden', c.ordenarRuta);
 router.put('/rutas/:piloto/:fecha/vehiculo', c.vehiculoDeRuta);
 
+router.post('/tareas/:id/reasignar', c.reasignarTarea);
+router.post('/resultados', c.resultados);
+router.post('/rutas/:piloto/:fecha/salida', c.salidaRuta);
+router.post('/rutas/:piloto/:fecha/regreso', c.regresoRuta);
+router.get('/rutas/:piloto/:fecha/hoja', c.hojaDeRuta);
+
 router.get('/config', c.vista);
 router.get('/config/resumen', c.resumen);
 router.get('/config/usuarios', c.usuarios);

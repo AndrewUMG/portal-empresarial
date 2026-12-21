@@ -64,11 +64,11 @@ class TareaService {
   async obtener(usuario, id) {
     const persona = await this._persona(usuario);
     const t = await this._cargar(persona, id);
-    return { ...t, historial: await tareas.historial(id), permisos: this._permisos(persona, t) };
+    return { ...t, historial: await tareas.historial(id), permisos: this._permisos(persona, t, await personal.hoy(), usuario.id) };
   }
 
   // Lo que esta persona puede hacer con la tarea ahora; la pantalla solo muestra esos botones.
-  _permisos(persona, t) {
+  _permisos(persona, t, hoy = '9999-12-31', usuarioId = null) {
     const encargado = this._esEncargadoDe(persona, t.sede_id);
     const propia = persona.funcion === FUNCION.DEPARTAMENTO && t.departamento_id === persona.departamentoId;
     const abierta = ABIERTAS.includes(t.estado);
@@ -79,7 +79,11 @@ class TareaService {
       devolver: encargado && t.estado === 'por_revisar',
       cancelar: (encargado && abierta) || propiaEditable,
       quitarPiloto: encargado && ['asignada', 'en_ruta'].includes(t.estado),
-      pasarASede: encargado && ['por_revisar', 'devuelta'].includes(t.estado)
+      pasarASede: encargado && ['por_revisar', 'devuelta'].includes(t.estado),
+      // El resultado se registra desde el día de la tarea; el departamento solo en las suyas.
+      resultado: (encargado || propia) && ['asignada', 'en_ruta'].includes(t.estado) && t.fecha <= hoy,
+      corregir: (encargado || propia) && ['completada', 'no_completada'].includes(t.estado),
+      reasignar: t.estado === 'no_completada' && !t.reasignada && (encargado || t.creado_por === usuarioId)
     };
   }
 
@@ -260,3 +264,5 @@ class TareaService {
 }
 
 module.exports = new TareaService();
+module.exports.ABIERTAS = ABIERTAS;
+
