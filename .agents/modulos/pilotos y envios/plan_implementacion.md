@@ -86,7 +86,7 @@ Cada fase: rama única `module/pilotos-y-envios` con commits por cambio, pruebas
 3. Solicitudes, asignación, orden sugerido y vehículo por ruta.
 4. Hoja de ruta, salida, regreso, resultados y reasignación. **Hecha (2026-12-21).**
 5. Reportes, movimientos y exportación. **Hecha (2026-12-21).**
-6. Prueba con una sola sede, sin cuentas de piloto. Corrección y apertura.
+6. **Hecha en local (2026-12-21):** prueba con una sola sede, sin cuentas de piloto. Los casos de aceptación de la spec §7 se corrieron contra la API en una base temporal, con las funciones encargado, departamento y gerente; resultado y pendientes en `documentacion/pruebas_aceptacion.md`. Falta la prueba con datos reales en staging y la apertura al resto de las sedes, que decide el dueño.
 7. «Mi ruta» y acceso de pilotos, uno por uno, cuando el negocio lo apruebe.
 
 El alcance inicial es de las fases 0 a 5.
