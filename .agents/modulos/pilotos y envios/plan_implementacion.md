@@ -82,7 +82,7 @@ Cada fase: rama única `module/pilotos-y-envios` con commits por cambio, pruebas
 
 0. **Mockup en Figma** (escritorio y celular, con estados vacío, cargando y error) y aprobación del dueño. Sin esto no se escribe código de pantalla.
 1. **Hecha (2026-12-21, sin commit):** migración 80 con todas las tablas `pil_*`, semillas y permisos; módulo registrado; API de configuración (sedes, departamentos por sede, usuarios y funciones, zonas, tipos de tarea, puntos, motivos, tipos de vehículo y licencias), resumen y movimientos. Pantallas de configuración hechas (commit aparte).
-2. **Hecha (2026-12-21):** pilotos, licencias, vehículos y pilotos externos (API y pantallas de «Operación de la sede»). Falta ligar el vehículo a la ruta y la alerta de licencia contra el tipo de vehículo, que llegan en la fase 3.
+2. **Hecha (2026-12-21):** pilotos, licencias, vehículos y pilotos externos (API y pantallas de «Operación de la sede»). Falta ligar el vehículo a la ruta y la alerta de licencia contra el tipo de vehículo, que llegan en la fase 3 (hecha).
 3. Solicitudes, asignación, orden sugerido y vehículo por ruta.
 4. Hoja de ruta, salida, regreso, resultados y reasignación.
 5. Reportes, movimientos y exportación.

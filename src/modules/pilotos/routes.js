@@ -19,6 +19,20 @@ router.get('/vehiculos', c.vehiculos);
 router.post('/vehiculos', c.crearVehiculo);
 router.put('/vehiculos/:id', c.editarVehiculo);
 
+router.get('/tareas', c.tareas);
+router.post('/tareas', c.crearTarea);
+router.get('/tareas/:id', c.tarea);
+router.put('/tareas/:id', c.editarTarea);
+router.post('/tareas/:id/asignar', c.asignarTarea);
+router.post('/tareas/:id/devolver', c.devolverTarea);
+router.post('/tareas/:id/cancelar', c.cancelarTarea);
+router.post('/tareas/:id/quitar-piloto', c.quitarPilotoTarea);
+router.post('/tareas/:id/pasar-sede', c.pasarTareaASede);
+router.get('/asignacion', c.tablero);
+router.get('/vehiculos/disponibles', c.vehiculosDisponibles);
+router.put('/rutas/:piloto/:fecha/orden', c.ordenarRuta);
+router.put('/rutas/:piloto/:fecha/vehiculo', c.vehiculoDeRuta);
+
 router.get('/config', c.vista);
 router.get('/config/resumen', c.resumen);
 router.get('/config/usuarios', c.usuarios);

@@ -8,18 +8,11 @@ const personal = require('../repositories/personalRepository');
 const catalogo = require('../repositories/catalogoRepository');
 const movimientos = require('../repositories/movimientoRepository');
 const alcance = require('./alcanceService');
+const { fechaValida, sumar } = require('../fechas');
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const AVISO_DIAS = 30;
 const MAX_CONTRATACION = 31;
 const si = (v) => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
-
-function fechaValida(valor, mensaje) {
-  const t = String(valor || '');
-  if (!FECHA.test(t) || Number.isNaN(Date.parse(`${t}T00:00:00Z`)) || new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) !== t) throw new ErrorDeNegocio(mensaje, 400);
-  return t;
-}
-const sumar = (fecha, dias) => new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 
 // Mejor situación entre las licencias de la persona.
 function situacionLicencia(licencias) {

@@ -54,3 +54,14 @@ export const quitarContratacion = (id, fecha) => pedir(`${BASE}/pilotos/externos
 export const vehiculos = (sede) => pedir(`${BASE}/vehiculos${consulta({ sede })}`);
 export const crearVehiculo = (datos) => pedir(`${BASE}/vehiculos`, enJson('POST', datos));
 export const editarVehiculo = (id, datos) => pedir(`${BASE}/vehiculos/${id}`, enJson('PUT', datos));
+
+// Solicitudes, asignación y rutas (fase 3)
+export const tareas = (params) => pedir(`${BASE}/tareas${consulta(params)}`);
+export const tarea = (id) => pedir(`${BASE}/tareas/${id}`);
+export const crearTarea = (datos) => pedir(`${BASE}/tareas`, enJson('POST', datos));
+export const editarTarea = (id, datos) => pedir(`${BASE}/tareas/${id}`, enJson('PUT', datos));
+export const accionTarea = (id, accion, datos) => pedir(`${BASE}/tareas/${id}/${accion}`, enJson('POST', datos));
+export const asignacion = (sede, fecha) => pedir(`${BASE}/asignacion${consulta({ sede, fecha })}`);
+export const ordenarRuta = (pilotoId, fecha, datos) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/orden`, enJson('PUT', datos));
+export const vehiculosDisponibles = (piloto, fecha) => pedir(`${BASE}/vehiculos/disponibles${consulta({ piloto, fecha })}`);
+export const vehiculoDeRuta = (pilotoId, fecha, vehiculoId) => pedir(`${BASE}/rutas/${pilotoId}/${fecha}/vehiculo`, enJson('PUT', { vehiculoId }));

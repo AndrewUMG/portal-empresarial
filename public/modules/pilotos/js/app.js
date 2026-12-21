@@ -1,16 +1,18 @@
 // public/modules/pilotos/js/app.js
-// Orquestador de Pilotos y Envíos: sesión, menú y rutas (#/admin/<sección>, #/movimientos).
+// Orquestador de Pilotos y Envíos: sesión, menú y rutas (#/solicitudes, #/asignacion, #/admin/<sección>, #/movimientos).
 import { state } from './state.js';
 import { $, montar } from './utils/dom.js';
 import { iniciales } from './utils/formato.js';
 import * as api from './api/pilotosApi.js';
 import { seguirAltoEncabezado, wireAccountMenu, wireSidebar, ajustarMenu, marcarActivo } from './layout/shell.js';
 import { mostrarAdmin } from './views/admin.js';
+import { mostrarSolicitudes } from './views/solicitudes.js';
+import { mostrarAsignacion } from './views/asignacion.js';
 import { mostrarMovimientos } from './views/movimientos.js';
 import { cargando, mostrarError, sinAcceso, pantallaMensaje } from './views/estados.js';
 import { cerrarHojas } from './components/modal.js';
 
-const inicio = () => (state.persona.administrador || ['encargado', 'gerente'].includes(state.persona.funcion) ? 'admin' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente'));
+const inicio = () => (state.persona.funcion === 'departamento' ? 'solicitudes' : (state.persona.administrador || ['encargado', 'gerente'].includes(state.persona.funcion) ? 'asignacion' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente')));
 
 // #/admin/sedes → { nombre: 'admin', seccion: 'sedes' }
 function leerRuta() {
@@ -29,7 +31,10 @@ async function abrir() {
   montar(cont, cargando());
   try {
     let vista;
-    if (nombre === 'admin') vista = await mostrarAdmin(cont, persona, seccion);
+    const base = { aviso: (mensaje = 'Cambios guardados.') => window.toast?.success('Listo', mensaje) };
+    if (nombre === 'solicitudes') vista = persona.funcion || persona.administrador ? await mostrarSolicitudes(cont, persona, base) : sinAcceso(cont);
+    else if (nombre === 'asignacion') vista = persona.administrador || ['encargado', 'gerente'].includes(persona.funcion) ? await mostrarAsignacion(cont, persona, base) : sinAcceso(cont);
+    else if (nombre === 'admin') vista = await mostrarAdmin(cont, persona, seccion);
     else if (nombre === 'movimientos') vista = persona.veMovimientos ? await mostrarMovimientos(cont) : sinAcceso(cont);
     else if (nombre === 'pendiente') {
       montar(cont, pantallaMensaje({ icono: 'construct-outline', titulo: 'Tus pantallas llegan pronto', texto: 'Las pantallas para pedir y atender envíos se están construyendo. Mientras tanto, quien administra el módulo ya puede configurarlo.' }));

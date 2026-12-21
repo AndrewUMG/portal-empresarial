@@ -66,4 +66,12 @@ Reglas: una licencia vencida no bloquea, solo se marca; con tareas abiertas un p
 
 ## Pruebas
 
-Sin pruebas automáticas en el portal: las fases 1 y 2 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
+Sin pruebas automáticas en el portal: las fases 1, 2 y 3 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
+
+## Solicitudes y asignación (API, fase 3)
+
+- `GET/POST /tareas`, `GET/PUT /tareas/:id`: lista (filtros `estado`, `sede`, `q`, `pagina`), crear, detalle con historial y editar. El departamento solo ve y edita lo suyo; el gerente solo consulta.
+- `POST /tareas/:id/asignar|devolver|cancelar|quitar-piloto|pasar-sede`: todas exigen `version` (409 si otra persona cambió la tarea); devolver y cancelar exigen motivo.
+- `GET /asignacion?sede&fecha`: tablero del día (pilotos con su ruta, recomendación, vehículo y las por revisar).
+- `PUT /rutas/:piloto/:fecha/orden` (orden y recomendación) y `PUT /rutas/:piloto/:fecha/vehiculo`; `GET /vehiculos/disponibles`. El vehículo no puede estar en taller ni en la ruta de otro piloto ese día; la licencia que no corresponde avisa pero no bloquea.
+- Pendiente de pantalla: proponer piloto sugerido desde el formulario (la API ya lo acepta con `pilotoSugeridoId`).

@@ -489,3 +489,43 @@ p.plt-sugerencia { cursor: default; color: var(--color-text-secondary); }
   .plt-lic-fila .plt-icono-boton { grid-column: 2; justify-self: end; }
 }
 @media (min-width: 641px) { .plt-celda-accion .plt-botones { flex-wrap: nowrap; } }
+
+/* ---------- Solicitudes y asignación (fase 3) ---------- */
+.plt-grid-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.plt-grid-form > [hidden] { display: none; }
+.plt-grid-form > .plt-campo:has(textarea), .plt-grid-form > .plt-casilla { grid-column: 1 / -1; }
+.plt-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 12px 0; }
+.plt-dato dt { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.plt-dato dd { font-size: var(--text-sm); color: var(--color-text); overflow-wrap: anywhere; }
+.plt-subtitulo { font-family: var(--font-title); font-size: var(--text-sm); font-weight: 600; margin: 16px 0 8px; }
+.plt-historial { list-style: none; display: grid; gap: 8px; padding: 0; }
+.plt-historial li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; font-size: var(--text-sm); padding: 8px 12px; background: var(--color-surface-muted); border-radius: 8px; }
+.plt-historial time { color: var(--color-text-muted); white-space: nowrap; }
+.plt-paginas { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.plt-tarjeta-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.plt-dia-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.plt-fecha { min-height: 40px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font: inherit; }
+.plt-dia-texto { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.plt-asignacion { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+.plt-pendientes { position: sticky; top: calc(var(--header-height) + 12px); max-height: calc(100vh - var(--header-height) - 24px); overflow: auto; }
+.plt-pendientes h3 { font-family: var(--font-title); font-size: var(--text-md); margin-bottom: 8px; }
+.plt-pilotos { display: grid; gap: 12px; }
+.plt-piloto-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plt-vehiculo { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: var(--text-sm); flex-wrap: wrap; }
+.plt-ruta { list-style: none; display: grid; gap: 6px; padding: 0; margin: 8px 0; }
+.plt-ruta-tarea { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; }
+.plt-orden { width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary-light); color: var(--color-info-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.plt-enlace { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.plt-lista-elegir { list-style: none; display: grid; gap: 6px; padding: 0; }
+.plt-opcion { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 10px 12px; min-height: 44px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font: inherit; cursor: pointer; }
+.plt-opcion:hover:not(:disabled) { background: var(--color-surface-muted); }
+.plt-opcion:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 900px) { .plt-asignacion { grid-template-columns: minmax(0, 1fr); } .plt-pendientes { position: static; max-height: none; } }
+@media (max-width: 640px) {
+  .plt-grid-form, .plt-datos { grid-template-columns: minmax(0, 1fr); }
+  .plt-ruta-tarea { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .plt-ruta-tarea .plt-botones { grid-column: 2 / -1; }
+  .plt-historial li { grid-template-columns: 1fr; }
+}
+.plt-piloto-tarjeta .btn[hidden], .plt-card .btn[hidden] { display: none; }
+.plt-dia-barra { margin-top: 12px; }
