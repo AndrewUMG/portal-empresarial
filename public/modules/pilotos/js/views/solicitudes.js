@@ -33,6 +33,11 @@ export async function abrirFormulario(ctx, { tarea, base, alGuardar }) {
   const persona = ctx.persona;
   const esEncargado = persona.administrador || persona.funcion === 'encargado';
   const sedes = cat.sedes.filter(s => persona.sedes.includes(s.id));
+  // Sin sedes no hay a dónde enviar la solicitud: se avisa en vez de dejar el botón sin respuesta.
+  if (!sedes.length) {
+    window.toast?.error('Falta configurar una sede', persona.administrador ? 'Primero crea una sede en Administración → Sedes.' : 'No tienes una sede asignada. Pide al administrador que te la asigne.');
+    return;
+  }
   const origen = tarea || base || {};
   const sede = select('Sede', sedes.map(s => ({ valor: s.id, texto: s.nombre })), { vacio: null, valor: origen.sede_id || sedes[0].id, obligatorio: true });
   const depto = select('Departamento que lo pide', [], { vacio: 'Ninguno: lo pide la sede', ayuda: 'Elige el departamento si la solicitud es de uno; si no, déjalo así.' });
