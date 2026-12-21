@@ -3,6 +3,8 @@
 const alcance = require('../services/alcanceService');
 const configService = require('../services/configService');
 const usuariosService = require('../services/usuariosService');
+const personalService = require('../services/personalService');
+const vehiculosService = require('../services/vehiculosService');
 const movimientoService = require('../services/movimientoService');
 const { responderError } = require('../../../core/utils/erroresHttp');
 const { idObligatorio } = require('../../../core/utils/validar');
@@ -30,5 +32,14 @@ module.exports = {
   usuarios: accion(200, req => usuariosService.listar(req.user)),
   candidatos: accion(200, req => usuariosService.candidatos(req.user, comoObjeto(req.query))),
   guardarUsuario: accion(200, req => usuariosService.guardar(req.user, idObligatorio(req.params.usuarioId), comoObjeto(req.body))),
+  pilotos: accion(200, req => personalService.listar(req.user, comoObjeto(req.query), false)),
+  externos: accion(200, req => personalService.listar(req.user, comoObjeto(req.query), true)),
+  crearPiloto: accion(201, req => personalService.crear(req.user, comoObjeto(req.body))),
+  editarPiloto: accion(200, req => personalService.actualizar(req.user, idObligatorio(req.params.id), comoObjeto(req.body))),
+  contratar: accion(201, req => personalService.contratar(req.user, comoObjeto(req.body))),
+  quitarContratacion: accion(200, req => personalService.quitarContratacion(req.user, idObligatorio(req.params.id), req.params.fecha)),
+  vehiculos: accion(200, req => vehiculosService.listar(req.user, comoObjeto(req.query))),
+  crearVehiculo: accion(201, req => vehiculosService.crear(req.user, comoObjeto(req.body))),
+  editarVehiculo: accion(200, req => vehiculosService.actualizar(req.user, idObligatorio(req.params.id), comoObjeto(req.body))),
   movimientos: accion(200, req => movimientoService.listar(req.user, comoObjeto(req.query)))
 };

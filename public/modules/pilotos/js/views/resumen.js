@@ -9,7 +9,7 @@ const AREAS = [
   ['sedes', 'Sedes', 'business-outline', 'sedes'], ['departamentos', 'Departamentos', 'people-circle-outline', 'departamentos'],
   ['usuarios', 'Usuarios', 'person-outline', 'usuarios'], ['zonas', 'Zonas', 'map-outline', 'zonas'],
   ['tipos', 'Tipos de tarea', 'list-outline', 'tipos'], ['puntos', 'Puntos de recolección', 'location-outline', 'puntos'],
-  ['motivos', 'Motivos', 'chatbox-ellipses-outline', 'motivos'], ['tipos_vehiculo', 'Tipos de vehículo', 'car-outline', 'vehiculos']
+  ['motivos', 'Motivos', 'chatbox-ellipses-outline', 'motivos'], ['tipos_vehiculo', 'Tipos de vehículo', 'car-outline', 'licencias']
 ];
 
 export async function pintarResumen(panel) {
@@ -20,7 +20,7 @@ export async function pintarResumen(panel) {
     p.sinEncargado.length && [`${plural(p.sinEncargado.length, 'sede no tiene', 'sedes no tienen')} encargado: ${nombres(p.sinEncargado)}.`, 'usuarios', 'Asignar'],
     p.sinDepartamentos.length && [`${plural(p.sinDepartamentos.length, 'sede no tiene', 'sedes no tienen')} departamentos: ${nombres(p.sinDepartamentos)}.`, 'departamentos', 'Elegir'],
     p.paisesSinZonas.length && [`Sin zonas activas en: ${nombres(p.paisesSinZonas)}.`, 'zonas', 'Agregar'],
-    p.paisesSinLicencias.length && [`Sin licencias por tipo de vehículo en: ${nombres(p.paisesSinLicencias)}.`, 'vehiculos', 'Definir'],
+    p.paisesSinLicencias.length && [`Sin licencias por tipo de vehículo en: ${nombres(p.paisesSinLicencias)}.`, 'licencias', 'Definir'],
     p.usuariosSinPermiso.length && [`${plural(p.usuariosSinPermiso.length, 'persona tiene función pero su rol no tiene', 'personas tienen función pero su rol no tiene')} permiso para el módulo: ${nombres(p.usuariosSinPermiso)}. Se corrige en Administración Central → Roles.`, null, null]
   ].filter(Boolean);
 

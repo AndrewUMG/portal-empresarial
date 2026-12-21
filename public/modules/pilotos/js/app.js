@@ -10,7 +10,7 @@ import { mostrarMovimientos } from './views/movimientos.js';
 import { cargando, mostrarError, sinAcceso, pantallaMensaje } from './views/estados.js';
 import { cerrarHojas } from './components/modal.js';
 
-const inicio = () => (state.persona.administrador ? 'admin' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente'));
+const inicio = () => (state.persona.administrador || ['encargado', 'gerente'].includes(state.persona.funcion) ? 'admin' : (state.persona.veMovimientos ? 'movimientos' : 'pendiente'));
 
 // #/admin/sedes → { nombre: 'admin', seccion: 'sedes' }
 function leerRuta() {

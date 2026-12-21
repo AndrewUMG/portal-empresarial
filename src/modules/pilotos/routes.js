@@ -9,6 +9,16 @@ router.get('/yo', c.yo);
 router.get('/catalogos', c.catalogos);
 router.get('/movimientos', c.movimientos);
 
+router.get('/pilotos', c.pilotos);
+router.get('/pilotos/externos', c.externos);
+router.post('/pilotos/externos/contratar', c.contratar);
+router.delete('/pilotos/externos/:id/contratacion/:fecha', c.quitarContratacion);
+router.post('/pilotos', c.crearPiloto);
+router.put('/pilotos/:id', c.editarPiloto);
+router.get('/vehiculos', c.vehiculos);
+router.post('/vehiculos', c.crearVehiculo);
+router.put('/vehiculos/:id', c.editarVehiculo);
+
 router.get('/config', c.vista);
 router.get('/config/resumen', c.resumen);
 router.get('/config/usuarios', c.usuarios);

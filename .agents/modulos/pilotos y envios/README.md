@@ -50,6 +50,20 @@ Bajo `/api/pilotos`, todo en el servidor según función y sedes:
 
 Reglas que impone el servidor: una sede solo en países de `paises` con moneda; no cambia de país si tiene tareas; cada sede conserva al menos un departamento; un departamento con usuarios activos en una sede no se quita de ella; debe haber siempre un tipo de tarea activo para recoger producto y otro para devolución; un punto de recolección usa una zona de su mismo país.
 
+## Operación de la sede (API, fase 2)
+
+Encargado y administrador gestionan; el gerente solo consulta; el departamento no entra. Siempre dentro de las sedes de la persona.
+
+| Ruta | Uso |
+|---|---|
+| `GET /pilotos?sede`, `POST /pilotos`, `PUT /pilotos/:id` | Pilotos internos con licencias (reemplazo completo) y vehículos propios; la situación de licencia sale calculada: vigente, por vencer (30 días o menos), vencida o sin licencia |
+| `GET /pilotos/externos?sede` | Directorio con los días contratados de hoy en adelante |
+| `POST /pilotos/externos/contratar` | `{pilotoId}` o ficha nueva `{sedeId, nombre, telefono, licencias}`, más `desde` y `hasta` (1 a 31 días, desde hoy) |
+| `DELETE /pilotos/externos/:id/contratacion/:fecha` | Solo días futuros y sin tareas |
+| `GET /vehiculos?sede`, `POST /vehiculos`, `PUT /vehiculos/:id` | De la empresa (`sedeId`) o propios (`propietarioPilotoId`); taller y activo |
+
+Reglas: una licencia vencida no bloquea, solo se marca; con tareas abiertas un piloto no cambia de sede ni se desactiva; la placa es única entre vehículos activos; un vehículo con rutas de hoy en adelante no se desactiva. Teléfono y número de licencia solo los reciben encargado, gerente y administrador. Pantallas: Administración → «Operación de la sede» (Pilotos, Externos, Vehículos).
+
 ## Pruebas
 
-Sin pruebas automáticas en el portal: la fase 1 se verificó con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.
+Sin pruebas automáticas en el portal: las fases 1 y 2 se verificaron con una base MySQL descartable (esquema, semillas y migraciones), repitiendo la migración y recorriendo la API con administrador, departamento y gerente.

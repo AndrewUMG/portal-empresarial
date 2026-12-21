@@ -60,7 +60,7 @@ export function wireSidebar() {
 // Muestra solo las opciones del menú que le tocan a esta persona.
 export function ajustarMenu(persona) {
   const mostrar = (ruta, visible) => { const el = document.querySelector(`.sidebar-item[data-ruta="${ruta}"]`); if (el) el.hidden = !visible; };
-  mostrar('admin', persona.administrador);
+  mostrar('admin', persona.administrador || ['encargado', 'gerente'].includes(persona.funcion));
   mostrar('movimientos', persona.veMovimientos);
 }
 

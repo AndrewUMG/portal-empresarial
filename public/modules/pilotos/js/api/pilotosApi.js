@@ -43,3 +43,14 @@ export const editarElemento = (catalogo, id, datos) => pedir(`${BASE}/config/${c
 export const departamentosDeSede = (sedeId, departamentos) => pedir(`${BASE}/config/sedes/${sedeId}/departamentos`, enJson('PUT', { departamentos }));
 export const sedesDeDepartamento = (departamentoId, sedes) => pedir(`${BASE}/config/departamentos/${departamentoId}/sedes`, enJson('PUT', { sedes }));
 export const licenciasDeTipo = (tipoId, pais, tipos) => pedir(`${BASE}/config/tipos-vehiculo/${tipoId}/licencias`, enJson('PUT', { pais, tipos }));
+
+export const catalogos = () => pedir(`${BASE}/catalogos`);
+export const pilotos = (sede) => pedir(`${BASE}/pilotos${consulta({ sede })}`);
+export const externos = (sede) => pedir(`${BASE}/pilotos/externos${consulta({ sede })}`);
+export const crearPiloto = (datos) => pedir(`${BASE}/pilotos`, enJson('POST', datos));
+export const editarPiloto = (id, datos) => pedir(`${BASE}/pilotos/${id}`, enJson('PUT', datos));
+export const contratar = (datos) => pedir(`${BASE}/pilotos/externos/contratar`, enJson('POST', datos));
+export const quitarContratacion = (id, fecha) => pedir(`${BASE}/pilotos/externos/${id}/contratacion/${fecha}`, { method: 'DELETE' });
+export const vehiculos = (sede) => pedir(`${BASE}/vehiculos${consulta({ sede })}`);
+export const crearVehiculo = (datos) => pedir(`${BASE}/vehiculos`, enJson('POST', datos));
+export const editarVehiculo = (id, datos) => pedir(`${BASE}/vehiculos/${id}`, enJson('PUT', datos));

@@ -480,3 +480,12 @@ p.plt-sugerencia { cursor: default; color: var(--color-text-secondary); }
   .plt-hoja .modal-footer .btn { flex: 1 1 0; min-height: 48px; justify-content: center; }
 }
 .plt-subnav-movil .plt-select-filtro { width: 100%; max-width: none; margin-bottom: 4px; }
+.plt-lic-fila { display: grid; grid-template-columns: 90px minmax(0, 1fr) 150px 36px; gap: 8px; align-items: end; }
+.plt-lic-fila .plt-campo { margin: 0; }
+.plt-lic-fila .plt-icono-boton { margin-bottom: 2px; }
+@media (max-width: 640px) {
+  .plt-lic-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--color-border); border-radius: 8px; padding: 10px; }
+  .plt-lic-fila .plt-campo:nth-child(3) { grid-column: 1; }
+  .plt-lic-fila .plt-icono-boton { grid-column: 2; justify-self: end; }
+}
+@media (min-width: 641px) { .plt-celda-accion .plt-botones { flex-wrap: nowrap; } }
