@@ -32,6 +32,7 @@ const ticketsCierreWatcher = require('./modules/tickets/cierreWatcher');
 const ticketsRetencionWatcher = require('./modules/tickets/retencionWatcher');
 const tiemposRoutes = require('./modules/tiempos/routes');
 const proyectosRoutes = require('./modules/proyectos/routes');
+const pilotosRoutes = require('./modules/pilotos/routes');
 const pantallasRoutes = require('./modules/pantallas/routes');
 const rutasTelevision = require('./modules/pantallas/rutasPublicas');
 const { LIMITE_CUERPO: LIMITE_CUERPO_PANTALLAS } = require('./modules/pantallas/constantes');
@@ -153,6 +154,8 @@ app.use('/api/viaticos', requireAuth, requirePermission('viaticos.ver'), viatico
 app.use('/api/incidencias', requireAuth, requirePermission('incidencias.ver'), incidenciasRoutes);
 // Rutas de API del módulo Tickets IT
 app.use('/api/tickets', requireAuth, requirePermission('tickets.ver'), ticketsRoutes);
+// Rutas de API del módulo Pilotos y Envíos (la configuración exige además pilotos.administrar)
+app.use('/api/pilotos', requireAuth, requirePermission('pilotos.ver'), pilotosRoutes);
 // Calculadora de Tiempos (editar la tabla exige además tiempos.administrar)
 app.use('/api/tiempos', requireAuth, requirePermission('tiempos.ver'), tiemposRoutes);
 // Rutas de API del módulo Proyectos (la administración exige además proyectos.administrar)
