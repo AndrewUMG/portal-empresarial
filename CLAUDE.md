@@ -135,6 +135,7 @@ database/             # schema.sql, seed.sql, users.sql, migrations/
 | Calculadora de Tiempos (`tiempos`) | `.agents/modulos/calculadora de tiempos/README.md` | Production time table as a tool: product + quantity give days per stage, days to promise the customer and a delivery date; the admin edits the table by versions. |
 | Tickets IT (`tickets`) | `.agents/modulos/tickets it/README.md` | IT support requests: report, on-site or remote attention, deadlines, purchase approval. In construction. |
 | Pantallas (`pantallas`) | `.agents/modulos/pantallas/README.md` | Digital signage for the plant TVs: contents by template and schedule, screens, birthdays, settings; TVs open `/tv/<screen>` without login or key. |
+| Pilotos y Envíos (`pilotos`) | `.agents/modulos/pilotos y envios/README.md` | Delivery tasks for pilots by sede: requests, assignment by route, results, reports; admin-configured. In construction. |
 | Proyectos (`proyectos`) | `.agents/modulos/proyectos/README.md` | Sales projects by niche: global company base, equal split among advisors, follow-up and closing; admin configuration center. |
 
 - New module: `README.md` section 4 and `.agents/reglas/reglas_modulo.md`; document it under `.agents/modulos/<name>/` (`README.md` + `documentacion/`).
