@@ -1,6 +1,7 @@
 // src/modules/incidencias/repositories/configRepository.js
 // Todo el SQL de la configuración del módulo: países, catálogos, prioridades y reglas, técnicos, verificadores, roles, parámetros e historial.
 const db = require('../../../config/database');
+const { tienePermisoSql } = require('../../../core/permissions/permisosUsuarioSql');
 
 // Los catálogos editables: la tabla, las columnas que se pueden escribir y qué otras tablas dependen de ella.
 const CATALOGOS = {
@@ -30,7 +31,7 @@ const LISTADOS = {
   'motivos-espera': `SELECT m.id, m.nombre, m.orden, m.activo FROM incidencia_motivos_espera m ORDER BY m.orden, m.nombre`
 };
 
-const CONSULTA_USUARIO_PERMISO = (codigo) => `EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id WHERE rp.rol_id = u.rol_id AND p.codigo = '${codigo}')`;
+const CONSULTA_USUARIO_PERMISO = (codigo) => tienePermisoSql('u', codigo);
 
 class ConfigRepository {
   definicion(catalogo) { return CATALOGOS[catalogo] || null; }

@@ -1,6 +1,7 @@
 // src/modules/tickets/repositories/configRepository.js
 // Escrituras y lecturas completas (con lo apagado) de la configuración del módulo.
 const db = require('../../../config/database');
+const { tienePermisoSql } = require('../../../core/permissions/permisosUsuarioSql');
 
 class ConfigRepository {
   equipo() {
@@ -8,7 +9,7 @@ class ConfigRepository {
       `SELECT t.usuario_id AS id, u.nombre, t.coordina, t.avisar_nuevos,
          (SELECT COUNT(*) FROM tickets k WHERE k.tecnico_id = t.usuario_id AND k.estado IN ('en_atencion','visita_programada','en_espera')) AS abiertos,
          (SELECT COUNT(*) FROM ticket_visitas v WHERE v.tecnico_id = t.usuario_id AND v.situacion = 'programada') AS visitas,
-         EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'tickets.atender' WHERE rp.rol_id = u.rol_id) AS puede_atender
+         ${tienePermisoSql('u', 'tickets.atender')} AS puede_atender
        FROM ticket_tecnicos t JOIN usuarios u ON u.id = t.usuario_id AND u.activo = 1
        WHERE t.activo = 1 ORDER BY u.nombre`, [], 'tickets_config:equipo');
   }

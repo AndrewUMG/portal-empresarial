@@ -1,6 +1,7 @@
 // src/modules/proyectos/repositories/aprobadorRepository.js
 // SQL de quién aprueba la activación y quién da el visto bueno (`proy_aprobadores`).
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 
 class AprobadorRepository {
   // Los pasos en los que una persona es aprobadora.
@@ -22,7 +23,7 @@ class AprobadorRepository {
   candidatos() {
     return db.query(
       `SELECT DISTINCT u.id, u.nombre, r.nombre AS rol FROM usuarios u
-       JOIN rol_permisos rp ON rp.rol_id = u.rol_id JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'proyectos.ver'
+       JOIN permisos p ON ${concedido('u', 'p.id')} AND p.codigo = 'proyectos.ver'
        LEFT JOIN roles r ON r.id = u.rol_id WHERE u.activo = 1 ORDER BY u.nombre`, [], 'proyectos_aprobadores:candidatos'
     );
   }

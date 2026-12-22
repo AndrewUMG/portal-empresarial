@@ -849,3 +849,23 @@
   .usuarios-vista > * { flex-shrink: 0; }
   .usuarios-vista > .tabla-wrapper { flex: 1 1 0; min-height: 220px; overflow: auto; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Accesos adicionales por persona */
+/* ------------------------------------------------------------------ */
+.accesos-marca { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--color-primary-light); color: var(--color-primary-hover); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.accesos-marca[hidden] { display: none; }
+.accesos-aviso { padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius-md); background: var(--color-info-bg); color: var(--color-info-text); font-size: var(--text-sm); }
+.accesos-modulo { border: 1px solid var(--color-border); border-radius: var(--radius-md); margin-bottom: 8px; }
+.accesos-modulo summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.accesos-modulo summary::-webkit-details-marker { display: none; }
+.accesos-modulo summary ion-icon { flex-shrink: 0; transition: transform 150ms ease-out; }
+.accesos-modulo[open] summary ion-icon { transform: rotate(90deg); }
+.accesos-nombre { flex: 1; min-width: 0; font-weight: 600; }
+.accesos-resumen { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.accesos-permisos { display: flex; flex-direction: column; padding: 0 14px 10px 38px; }
+.accesos-permisos .permiso-item { min-height: 36px; flex-wrap: wrap; }
+.accesos-permisos .permiso-item input:disabled + span { color: var(--color-text-secondary); }
+.accesos-origen { padding: 1px 8px; border-radius: 999px; background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: var(--text-xs); }
+.accesos-pie { margin-right: auto; align-self: center; color: var(--color-text-secondary); font-size: var(--text-xs); }
+@media (prefers-reduced-motion: reduce) { .accesos-modulo summary ion-icon { transition: none; } }

@@ -50,6 +50,18 @@ export function guardarUsuario(usuarioId, payload) {
   return enviarConBody(usuarioId ? `/api/admin/usuarios/${usuarioId}` : '/api/admin/usuarios', usuarioId ? 'PUT' : 'POST', payload);
 }
 
+// ---- Accesos adicionales por persona ----
+export async function obtenerAccesos(usuarioId) {
+  const res = await fetch(`/api/admin/usuarios/${usuarioId}/accesos`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'No se pudieron cargar los accesos.');
+  return data;
+}
+
+export async function guardarAccesos(usuarioId, permisoIds) {
+  return enviarConBody(`/api/admin/usuarios/${usuarioId}/accesos`, 'PUT', { permisoIds });
+}
+
 // ---- Roles y permisos ----
 export async function listarRolesRaw() {
   const res = await fetch('/api/admin/roles');
