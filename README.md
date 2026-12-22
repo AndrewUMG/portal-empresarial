@@ -140,7 +140,7 @@ Ejemplo con el módulo `inventario`. Cambia `inventario` por el id de tu módulo
    ```js
    app.use('/api/inventario', requireAuth, requirePermission('inventario.ver'), require('./modules/inventario/routes'));
    ```
-3. **Registrar el módulo** en `MODULOS` de `src/core/permissions/modulesCatalog.js` (id, nombre, descripción, icono, ruta, permiso, color). Lo consume `/api/modules` y el Dashboard lo lista solo; no hace falta tocar el frontend del Dashboard.
+3. **Registrar el módulo** en `MODULOS` de `src/core/permissions/modulesCatalog.js` (id, nombre, nombre corto, descripción, resumen, icono, ruta, permiso, color). Lo consume `/api/modules` y el Dashboard lo lista solo; no hace falta tocar el frontend del Dashboard.
 4. **Permisos**: agrega los códigos (`inventario.ver`, `inventario.crear`, ...) a `database/seed.sql` y asígnalos a los roles. Para bases que ya están en producción, agrega además un script idempotente en `database/migrations/` (ver [reglas_archivosSQL.md](.agents/reglas/reglas_archivosSQL.md)).
 5. **Frontend**: crea `public/modules/inventario/{index.html,css/styles.css,js/app.js}` con los tokens de `public/css/global.css` (misma tipografía, colores y proporciones que el login y el Dashboard).
 6. **Tiempo real**: emite los eventos desde `events.js` con `socketManager.sendToModule`; el cliente se une con `register_module`.

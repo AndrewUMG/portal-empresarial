@@ -771,3 +771,89 @@ body {
 .notif-fuera-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notif-fuera-cantidad { font-weight: 600; color: var(--color-text-secondary); }
 .notif-fuera-ver, .notif-fuera-todas { min-height: 32px; padding: 0 4px; border: none; background: none; font-family: inherit; font-size: 12px; font-weight: 600; color: var(--color-primary); white-space: nowrap; cursor: pointer; }
+
+/* ============================================================
+   Selector de módulos en el teléfono: cuadrícula de apps.
+   Desde 600 px nada de esto se ve.
+   ============================================================ */
+.hero-telefono, .vista-cambiar, .organizar-titulo, .organizar-abrir, .organizar-barra, .module-short, .module-resumen { display: none; }
+
+@media (max-width: 599.98px) {
+  .main-container { padding: 20px 16px 28px; }
+  .section-heading, .app-footer, .hero-ancho, .module-title, .module-description, .module-cta { display: none; }
+
+  .dashboard-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; max-width: none; margin-bottom: 24px; }
+  .dashboard-hero h1 { grid-column: 1; font-size: 24px; margin: 0; overflow-wrap: anywhere; }
+  .hero-telefono { display: block; grid-column: 1; }
+  .dashboard-hero p { font-size: 14px; }
+
+  .vista-cambiar { display: flex; grid-column: 2; grid-row: 1 / span 2; gap: 2px; padding: 2px; background: var(--color-surface-muted); border-radius: var(--radius-md); }
+  .vista-cambiar button { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); font-size: 20px; cursor: pointer; }
+  .vista-cambiar button[aria-pressed="true"] { background: var(--color-surface); border-color: var(--color-border); color: var(--color-primary); }
+
+  .modules-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+  .module-card { align-items: center; min-height: 104px; padding: 8px 2px; border: 1.5px dashed transparent; border-radius: var(--radius-lg); background: transparent; box-shadow: none; overflow: visible; text-align: center; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+  .module-card::before { content: none; }
+  .module-card:hover { transform: none; border-color: transparent; box-shadow: none; }
+  .module-card:active { transform: none; background: var(--color-surface-muted); }
+  .module-icon-container { width: 68px; height: 68px; margin: 0 0 8px; border-radius: 19px; box-shadow: 0 4px 10px color-mix(in srgb, var(--module-color) 28%, transparent); }
+  .module-card:hover .module-icon-container { transform: none; }
+  .module-card:active .module-icon-container { transform: scale(.92); }
+  .module-icon-container ion-icon { font-size: 32px; }
+  .module-info { max-width: 100%; }
+  .module-short { display: block; font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
+
+  /* Mientras carga: el icono se hunde y gira un aro encima. */
+  .module-card.is-abriendo { background: var(--color-surface-muted); }
+  .module-card.is-abriendo .module-short { font-weight: 700; }
+  .module-card.is-abriendo .module-icon-container { transform: scale(.92); filter: brightness(.75); }
+  .module-card.is-abriendo .module-icon-container ion-icon { visibility: hidden; }
+  .module-card.is-abriendo .module-icon-container::after { content: ''; position: absolute; width: 26px; height: 26px; border: 3px solid rgba(255, 255, 255, .35); border-top-color: #FFFFFF; border-radius: 50%; animation: selector-giro .7s linear infinite; }
+
+  /* Lista con descripción */
+  .modules-grid.vista-lista { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vista-lista .module-card { flex-direction: row; min-height: 64px; padding: 8px 40px 8px 10px; border: 1px solid var(--color-border); background: var(--color-surface); text-align: left; }
+  .vista-lista .module-card::after { content: '\203A'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--color-text-muted); }
+  .vista-lista .module-icon-container { width: 44px; height: 44px; margin: 0 12px 0 0; border-radius: var(--radius-md); box-shadow: none; position: static; }
+  .vista-lista .module-icon-container ion-icon { font-size: 22px; }
+  .vista-lista .module-card.is-abriendo .module-icon-container { position: relative; }
+  .vista-lista .module-info { flex: 1; min-width: 0; }
+  .vista-lista .module-short { font-size: 14px; font-weight: 600; }
+  .vista-lista .module-resumen { display: block; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+  .vista-lista .module-badge { top: 50%; right: 36px; transform: translateY(-50%); }
+
+  /* Organizar */
+  .organizar-abrir:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 24px auto 0; padding: 0 20px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text-secondary); font: 600 13px var(--font-body); cursor: pointer; }
+  .is-organizando .dashboard-hero, .is-organizando .organizar-abrir, .is-organizando .module-badge { display: none; }
+  .is-organizando .main-container { padding-bottom: 96px; animation: none; }
+  .is-organizando .organizar-titulo { display: block; margin-bottom: 24px; }
+  .organizar-titulo h1 { font-family: var(--font-title); font-size: 20px; color: var(--color-text); }
+  .organizar-titulo p { font-size: 13px; color: var(--color-text-secondary); }
+  .is-organizando .module-card, .is-organizando .module-card:active { border: 1.5px dashed var(--color-border); cursor: grab; }
+  .is-organizando .modules-grid:not(.vista-lista) .module-card::after { content: ''; width: 18px; height: 10px; margin-top: 6px; background: radial-gradient(circle, var(--color-text-muted) 1.4px, transparent 1.8px) 0 0 / 6px 5px; }
+  .is-organizando .vista-lista .module-card::after { content: '\2261'; }
+  .is-organizando .module-card:active .module-icon-container { transform: none; }
+  .is-organizando .module-card.is-hueco { border-color: var(--color-primary); background: var(--color-primary-light); }
+  .is-organizando .module-card.is-hueco > * { visibility: hidden; }
+
+  /* La copia que sigue al dedo; no recibe toques para poder saber qué hay debajo. */
+  .is-organizando .module-card--copia { position: fixed; top: 0; left: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; padding: 8px 2px; text-align: center; text-decoration: none; pointer-events: none; }
+  .is-organizando .vista-lista .module-card--copia { flex-direction: row; padding: 8px 10px; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); text-align: left; }
+
+  .is-organizando .organizar-barra { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 12px 16px calc(12px + var(--safe-bottom, 0px)); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+  .organizar-barra button { min-height: 48px; border-radius: var(--radius-md); font: 600 14px var(--font-body); cursor: pointer; }
+  #organizar-original { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); }
+  #organizar-listo { border: 0; background: var(--color-primary); color: #FFFFFF; }
+}
+
+@media (max-width: 359.98px) {
+  .module-icon-container { width: 60px; height: 60px; border-radius: 17px; }
+  .modules-grid { column-gap: 4px; }
+  .module-short { font-size: 11.5px; }
+}
+
+@keyframes selector-giro { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .module-card.is-abriendo .module-icon-container::after { animation: none; }
+}

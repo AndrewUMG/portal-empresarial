@@ -51,9 +51,19 @@
 
   <!-- Contenedor Principal del Dashboard -->
   <main class="main-container">
+    <div class="organizar-titulo">
+      <h1>Organiza tus herramientas</h1>
+      <p>Mantén el dedo sobre una y arrástrala</p>
+    </div>
+
     <section class="dashboard-hero">
       <h1 id="welcome-message">¡Hola!</h1>
-      <p>Aquí encontrarás tus herramientas.</p>
+      <p class="hero-ancho">Aquí encontrarás tus herramientas.</p>
+      <p class="hero-telefono">¿Qué vas a hacer hoy?</p>
+      <div class="vista-cambiar" role="group" aria-label="Forma de ver las herramientas">
+        <button type="button" data-vista="cuadricula" aria-pressed="true" aria-label="Ver como cuadrícula"><ion-icon name="grid-outline"></ion-icon></button>
+        <button type="button" data-vista="lista" aria-pressed="false" aria-label="Ver como lista con descripción"><ion-icon name="list-outline"></ion-icon></button>
+      </div>
     </section>
 
     <div class="section-heading">
@@ -70,7 +80,17 @@
         <p>Validando credenciales y obteniendo herramientas disponibles para tu perfil.</p>
       </div>
     </div>
+
+    <button type="button" class="organizar-abrir" id="organizar-abrir" hidden>
+      <ion-icon name="swap-vertical-outline"></ion-icon>
+      <span>Organizar herramientas</span>
+    </button>
   </main>
+
+  <div class="organizar-barra">
+    <button type="button" id="organizar-original">Orden original</button>
+    <button type="button" id="organizar-listo">Listo</button>
+  </div>
 
   <div id="toast-root" class="toast-root"></div>
 
@@ -84,6 +104,7 @@
   <script src="/js/toast.js"></script>
   <script src="/js/pushDispositivo.js"></script>
   <script src="/js/mantenimientoAviso.js"></script>
+  <script src="/js/selectorModulos.js"></script>
   <script src="/js/dashboard.js"></script>
 </body>
 </html>
