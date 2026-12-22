@@ -2,7 +2,7 @@
 // Supervisores asignados a un asesor (`asesor_supervisores`) y los datos que el admin necesita para cambiarlos.
 const db = require('../../../config/database');
 
-const { CON_PERMISO_SUPERVISAR } = require('./permisoSupervisarSql');
+const { CON_PERMISO_SUPERVISAR_USUARIO } = require('./permisoSupervisarSql');
 
 class SupervisionAsesorRepository {
   async obtenerAsesor(asesorId) {
@@ -17,7 +17,7 @@ class SupervisionAsesorRepository {
   // Asignados tal cual están guardados, con su estado actual para avisar si dejaron de servir.
   async listarAsignados(asesorId) {
     return db.query(
-      `SELECT u.id, u.nombre, u.email, u.activo, ${CON_PERMISO_SUPERVISAR('u.rol_id')} AS con_permiso
+      `SELECT u.id, u.nombre, u.email, u.activo, ${CON_PERMISO_SUPERVISAR_USUARIO('u')} AS con_permiso
        FROM asesor_supervisores x JOIN usuarios u ON u.id = x.supervisor_id
        WHERE x.asesor_id = ? ORDER BY u.nombre`,
       [asesorId], 'supervision_asesor:list_asignados'
@@ -27,7 +27,7 @@ class SupervisionAsesorRepository {
   async listarAsignables() {
     return db.query(
       `SELECT u.id, u.nombre, u.email FROM usuarios u
-       WHERE u.activo = 1 AND ${CON_PERMISO_SUPERVISAR('u.rol_id')} ORDER BY u.nombre`,
+       WHERE u.activo = 1 AND ${CON_PERMISO_SUPERVISAR_USUARIO('u')} ORDER BY u.nombre`,
       [], 'supervision_asesor:list_asignables'
     );
   }
@@ -35,7 +35,7 @@ class SupervisionAsesorRepository {
   async listarUsuariosPorIds(ids) {
     if (!ids.length) return [];
     return db.query(
-      `SELECT u.id, u.nombre, u.activo, u.rol_id, ${CON_PERMISO_SUPERVISAR('u.rol_id')} AS con_permiso
+      `SELECT u.id, u.nombre, u.activo, u.rol_id, ${CON_PERMISO_SUPERVISAR_USUARIO('u')} AS con_permiso
        FROM usuarios u WHERE u.id IN (?)`,
       [ids], 'supervision_asesor:find_usuarios'
     );
@@ -47,7 +47,7 @@ class SupervisionAsesorRepository {
       `SELECT DISTINCT u.id, u.nombre FROM usuarios u
        JOIN supervisor_tiendas st ON st.usuario_id = u.id
        JOIN asesores a ON a.tienda_id = st.tienda_id
-       WHERE ${CON_PERMISO_SUPERVISAR('u.rol_id')} AND u.activo = 1 AND a.usuario_id = ? ORDER BY u.nombre`,
+       WHERE ${CON_PERMISO_SUPERVISAR_USUARIO('u')} AND u.activo = 1 AND a.usuario_id = ? ORDER BY u.nombre`,
       [asesorId], 'supervision_asesor:list_de_tienda'
     );
   }

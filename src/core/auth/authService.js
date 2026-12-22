@@ -18,13 +18,13 @@ class AuthService {
   // Carga permisos + nombre del rol para un rol_id — compartido entre
   // authenticate (login) y reautorizar (refresco de JWT en caliente cuando
   // cambian los permisos de un rol).
-  async _cargarPermisosYRol(rolId) {
+  async _cargarPermisosYRol(rolId, usuarioId) {
     const permissionsRows = await db.query(
       `SELECT p.codigo, p.modulo
        FROM permisos p
-       INNER JOIN rol_permisos rp ON p.id = rp.permiso_id
-       WHERE rp.rol_id = ?`,
-      [rolId]
+       WHERE p.id IN (SELECT permiso_id FROM rol_permisos WHERE rol_id = ?
+                      UNION SELECT permiso_id FROM usuario_permisos WHERE usuario_id = ?)`,
+      [rolId, usuarioId]
     );
     const rolesRows = await db.query(
       'SELECT nombre, hereda_de_rol_id FROM roles WHERE id = ?',
@@ -124,7 +124,7 @@ class AuthService {
       'usuario:reiniciar_fallos_login'
     );
 
-    const { rolNombre, heredaDeRolId, permissions, modules } = await this._cargarPermisosYRol(user.rol_id);
+    const { rolNombre, heredaDeRolId, permissions, modules } = await this._cargarPermisosYRol(user.rol_id, user.id);
 
     // Quitar hash de la contraseña por seguridad
     const userClean = {
@@ -161,7 +161,7 @@ class AuthService {
       throw new Error('Esta cuenta de usuario está desactivada.');
     }
 
-    const { rolNombre, heredaDeRolId, permissions, modules } = await this._cargarPermisosYRol(user.rol_id);
+    const { rolNombre, heredaDeRolId, permissions, modules } = await this._cargarPermisosYRol(user.rol_id, user.id);
 
     const userClean = {
       id: user.id,

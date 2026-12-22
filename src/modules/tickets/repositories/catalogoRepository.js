@@ -1,6 +1,7 @@
 // src/modules/tickets/repositories/catalogoRepository.js
 // Lo configurable del módulo: sedes, áreas, categorías, prioridades, listas, equipo IT y datos recordados.
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 
 class CatalogoRepository {
   sedes() {
@@ -72,8 +73,7 @@ class CatalogoRepository {
 
   async aprobadores() {
     const filas = await db.query(
-      `SELECT DISTINCT u.id FROM usuarios u JOIN rol_permisos rp ON rp.rol_id = u.rol_id
-       JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'tickets.aprobar' WHERE u.activo = 1`, [], 'tickets_catalogo:aprobadores');
+      `SELECT DISTINCT u.id FROM usuarios u JOIN permisos p ON ${concedido('u', 'p.id')} AND p.codigo = 'tickets.aprobar' WHERE u.activo = 1`, [], 'tickets_catalogo:aprobadores');
     return filas.map(f => f.id);
   }
 
