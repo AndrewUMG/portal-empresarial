@@ -7,7 +7,7 @@ Gestión de usuarios, roles, permisos, talleres y tiendas del portal, más herra
 - **Montaje:** `/api/admin` con `requireAuth` + `requirePermission('admin.ver')` en `src/app.js`; frontend en `/modules/admin`. El estado del modo mantenimiento lo lee además `GET /api/mantenimiento/estado` (fuera de este módulo).
 - **Servicios del core:** `permissions` (incluye `maintenanceMiddleware.js`), `auth`, `calendario` (se invalida al cambiar horarios/feriados), `files` (Supabase Storage para los PDF generados), `websocket`.
 - **Reutiliza** `src/modules/vales/services/valePdfService.js` (`generarPdfVale`) para la herramienta «Crear Vale de Arte».
-- **Tablas:** `usuarios`, `roles`, `permisos`, `talleres`, `taller_local_tiendas`, `asesor_supervisores`, `tiendas`, `mantenimiento_config`, `horarios_laborales`, `feriados`, `parametros_sistema`, `vale_pdf_generados`.
+- **Tablas:** `usuarios`, `roles`, `permisos`, `usuario_permisos`, `talleres`, `taller_local_tiendas`, `asesor_supervisores`, `tiendas`, `mantenimiento_config`, `horarios_laborales`, `feriados`, `parametros_sistema`, `vale_pdf_generados`.
 - **Permisos:** `admin.ver`, `admin.horarios.gestionar`, `admin.vales.generar` y el resto `admin.*`; definidos en `database/seed.sql` y asignados al Administrador.
 - **Variables de entorno:** solo las globales de `.env`.
 - No tiene `events.js`; el aviso de mantenimiento viaja por `socketManager` (`mantenimiento_programado`, `mantenimiento_cancelado`, `sesion_revocada`).
@@ -33,6 +33,8 @@ Gestión de usuarios, roles, permisos, talleres y tiendas del portal, más herra
 - **Rol de supervisores con permisos extra (p. ej. viáticos):** se crea en `Roles y Permisos` con los permisos del rol 3, `vales.supervisar` incluido, más los extra (para solicitar viáticos basta `viaticos.ver`). Los usuarios se pasan al rol nuevo con `UPDATE usuarios SET rol_id`: conservan sus tiendas, su supervisión especial y su fila en `supervisores`; deben cerrar sesión para renovar el token. Receta y consultas de verificación en `odd/tasks/supervisar-por-permiso.md`.
 - **Crear Vale de Arte** (herramienta de corrección, solo Administrador): ver [`documentacion/crear_vale_de_arte.md`](documentacion/crear_vale_de_arte.md). Nunca crea ni edita un vale.
 - Los permisos se validan en el backend; ocultar una pestaña en el frontend no es control de acceso.
+- **Accesos adicionales por persona** (`usuario_permisos`, Gestionar Usuarios → icono de llave): suman permisos a los del rol de una persona; nunca quitan. Los otorga quien tiene `admin.roles.gestionar`; no se pueden dar permisos de Administración Central ni gestionar al Administrador. Marcar un permiso de un módulo agrega su «ver». Se aplican al renovar la sesión, sin cerrarla. Código: `services/accesosService.js`.
+- **Toda consulta «quién tiene el permiso X» debe contar los accesos adicionales:** usa `concedido` o `tienePermisoSql` de `src/core/permissions/permisosUsuarioSql.js`; no cruces `usuarios.rol_id` con `rol_permisos` a mano (quien tiene acceso adicional quedaría fuera de listas y avisos).
 
 ## Roles del sistema
 

@@ -1,5 +1,6 @@
 // src/modules/admin/controllers/adminController.js
 const adminService = require('../services/adminService');
+const accesosService = require('../services/accesosService');
 const supervisionAsesorService = require('../services/supervisionAsesorService');
 const dominiosCorreoService = require('../services/dominiosCorreoService');
 const { responderError, responderErrorInterno } = require('../../../core/utils/erroresHttp');
@@ -13,6 +14,22 @@ class AdminController {
       return res.json(data);
     } catch (error) {
       return responderErrorInterno(res, error);
+    }
+  }
+
+  async obtenerAccesos(req, res) {
+    try {
+      return res.json(await accesosService.obtener(idObligatorio(req.params.id)));
+    } catch (error) {
+      return responderError(res, error);
+    }
+  }
+
+  async guardarAccesos(req, res) {
+    try {
+      return res.json(await accesosService.guardar(req.user.id, idObligatorio(req.params.id), req.body.permisoIds));
+    } catch (error) {
+      return responderError(res, error);
     }
   }
 

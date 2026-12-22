@@ -1,6 +1,7 @@
 // src/modules/incidencias/repositories/personalRepository.js
 // Quién atiende y quién verifica: técnicos (con las tiendas que cubren) y verificadores (por tienda o por país).
 const db = require('../../../config/database');
+const { concedido, tienePermisoSql } = require('../../../core/permissions/permisosUsuarioSql');
 
 // Condición «el técnico `?` cubre la tienda `col`». Un `?`: el id del técnico.
 const condicionCobertura = (col) => `EXISTS (
@@ -26,7 +27,7 @@ const EQUIPOS_QUE_VERIFICAN = `incidencia_equipos qv
   JOIN usuarios umv ON umv.id = mv.usuario_id AND umv.activo = 1
   JOIN asesores av ON av.usuario_id = mv.usuario_id`;
 // Sin «ver» no podría abrir el módulo, y contarlo dejaría la tienda sin respaldo.
-const tienePermiso = (codigo) => `EXISTS (SELECT 1 FROM rol_permisos rpv JOIN permisos pv ON pv.id = rpv.permiso_id AND pv.codigo = '${codigo}' WHERE rpv.rol_id = usv.rol_id)`;
+const tienePermiso = (codigo) => tienePermisoSql('usv', codigo);
 const VERIFICA_POR_EQUIPO = `qv.activo = 1 AND qv.verifica_tiendas = 1 AND ${tienePermiso('incidencias.verificar')} AND ${tienePermiso('incidencias.ver')}`;
 
 const porTiendaEquipo = (col, deQuien = '') => `EXISTS (SELECT 1 FROM ${EQUIPOS_QUE_VERIFICAN}
@@ -114,8 +115,7 @@ class PersonalRepository {
       [tiendaId], 'incidencias_personal:verificadores_pais');
     if (pais.length) return { origen: 'pais', personas: pais };
     const conPermiso = await ejecutor.query(
-      `SELECT DISTINCT u.id, u.nombre FROM usuarios u JOIN rol_permisos rp ON rp.rol_id = u.rol_id
-       JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'incidencias.verificar' WHERE u.activo = 1`,
+      `SELECT DISTINCT u.id, u.nombre FROM usuarios u JOIN permisos p ON ${concedido('u', 'p.id')} AND p.codigo = 'incidencias.verificar' WHERE u.activo = 1`,
       [], 'incidencias_personal:verificadores_permiso');
     return { origen: conPermiso.length ? 'permiso' : null, personas: conPermiso };
   }
@@ -151,7 +151,7 @@ class PersonalRepository {
   async personasDestino() {
     return db.query(
       `SELECT u.id, u.nombre, ro.nombre AS rol, d.orden,
-              EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id WHERE rp.rol_id = u.rol_id AND p.codigo = 'incidencias.resolver') AS puede_atender
+              ${tienePermisoSql('u', 'incidencias.resolver')} AS puede_atender
        FROM usuarios u JOIN roles ro ON ro.id = u.rol_id JOIN incidencia_roles_destino d ON d.rol_id = u.rol_id AND d.activo = 1
        WHERE u.activo = 1 ORDER BY d.orden, ro.nombre, u.nombre`, [], 'incidencias_personal:personas_destino');
   }

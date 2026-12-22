@@ -1,6 +1,7 @@
 // src/modules/vales/repositories/destinatariosRepository.js
 // Usuarios que reciben las notificaciones de las salas de tiempo real de Vales.
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 
 class DestinatariosRepository {
   // Encargado del taller y quienes lo gestionan con él (permiso `vales.gestionar_taller`, no el rol) vinculados a él.
@@ -10,8 +11,7 @@ class DestinatariosRepository {
        UNION
        SELECT tt.usuario_id AS id FROM taller_disenadores tt
        JOIN usuarios u ON u.id = tt.usuario_id
-       JOIN rol_permisos rp ON rp.rol_id = u.rol_id
-       JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'vales.gestionar_taller'
+       JOIN permisos p ON ${concedido('u', 'p.id')} AND p.codigo = 'vales.gestionar_taller'
        WHERE tt.taller_id = ? AND u.activo = 1`,
       [tallerId, tallerId],
       'destinatarios:taller'
@@ -28,8 +28,7 @@ class DestinatariosRepository {
   async listarConPermiso(codigoPermiso) {
     const rows = await db.query(
       `SELECT DISTINCT u.id FROM usuarios u
-       JOIN rol_permisos rp ON rp.rol_id = u.rol_id
-       JOIN permisos p ON p.id = rp.permiso_id
+       JOIN permisos p ON ${concedido('u', 'p.id')}
        WHERE p.codigo = ? AND u.activo = 1 AND u.rol_id <> 1`,
       [codigoPermiso],
       'destinatarios:permiso'

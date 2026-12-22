@@ -25,6 +25,10 @@ router.put('/usuarios/:id', gestionarUsuarios, (req, res) => adminController.act
 router.patch('/usuarios/:id/activo', gestionarUsuarios, (req, res) => adminController.establecerActivoUsuario(req, res));
 router.get('/usuarios/:id/tiendas-supervisadas', verAdmin, (req, res) => adminController.obtenerTiendasSupervisadas(req, res));
 
+// Accesos adicionales por persona: otorgar permisos exige administrar roles.
+router.get('/usuarios/:id/accesos', gestionarRoles, (req, res) => adminController.obtenerAccesos(req, res));
+router.put('/usuarios/:id/accesos', gestionarRoles, (req, res) => adminController.guardarAccesos(req, res));
+
 // Roles y permisos
 router.get('/roles', verAdmin, (req, res) => adminController.listarRoles(req, res));
 router.get('/permisos', verAdmin, (req, res) => adminController.listarPermisos(req, res));
