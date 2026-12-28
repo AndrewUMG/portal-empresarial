@@ -2,7 +2,7 @@ import { state } from '../state.js';
 import { $, $$ } from '../utils/dom.js';
 import { ROL, ROLES_CON_SIDEBAR, esEncargadoTaller, esDeTallerODisenador, rolVista } from '../config/roles.js';
 import { cargarBuzon } from '../views/buzon.js';
-import { actualizarIndicadoresOrden } from './toolbar.js';
+import { actualizarIndicadoresOrden, repintarBarraPeriodo } from './toolbar.js';
 
 // Sidebar de navegación: colapsable en escritorio (icon-only, se recuerda por
 // usuario vía localStorage) y cajón deslizante superpuesto en móvil. Ancho a
@@ -36,6 +36,7 @@ export function actualizarTituloYSeccionesVista() {
   $('.vales-toolbar').style.display = enVistaPropia ? 'none' : '';
   // Buzón y Trabajo realizado: layout fijo con scroll solo en la tabla (ver «Layout fijo» en styles.css).
   document.body.classList.toggle('vista-tabla-fija', !enVistaPropia);
+  repintarBarraPeriodo(); // «Pendientes» solo se ofrece en el Buzón
 }
 
 export function wireSidebar() {
