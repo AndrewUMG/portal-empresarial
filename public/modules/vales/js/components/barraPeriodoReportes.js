@@ -16,6 +16,13 @@ const TIPOS = [
   { id: 'rango', texto: 'Desde – Hasta' }
 ];
 
+// «Pendientes» y, en el teléfono, la explicación de cada opción de la hoja.
+const PENDIENTES = { id: 'todo', texto: 'Pendientes' };
+const AYUDAS = {
+  todo: 'Todo lo que falta', hoy: 'Vence hoy o está atrasado', dia: 'Vence hasta ese día',
+  semana: 'Vence hasta el fin de la semana', mes: 'Vence hasta el fin del mes', rango: 'Vence hasta la fecha «Hasta»'
+};
+
 const DIAS_ABREV = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
 // «mar 13 oct 2026»
@@ -84,7 +91,8 @@ export function aplicarPeriodoAQuery(qs, p) {
 // `soloCerrados()`: si devuelve true, Semana y Mes solo permiten períodos ya cerrados (reporte de Rendimiento).
 // `prefijo` (opcional) hace únicos los ids y nombres de campo cuando hay dos barras en la página; sin él se usan los de Reportes.
 export function crearBarraPeriodo(contenedor, {
-  obtener, alCambiar, soloCerrados = () => false, prefijo = null, cargarInfoMes = null, alVerReporte = null, alVerVales = null
+  obtener, alCambiar, soloCerrados = () => false, prefijo = null, cargarInfoMes = null, alVerReporte = null, alVerVales = null,
+  conPendientes = null
 }) {
   const idNavegador = `${prefijo || 'rp'}-navegador`;
   const idEtiqueta = `${prefijo || 'rp'}-etiqueta`;
@@ -92,9 +100,16 @@ export function crearBarraPeriodo(contenedor, {
   const campoDesde = `${prefijo || 'rep'}-desde`;
   const campoHasta = `${prefijo || 'rep'}-hasta`;
   const conInfo = typeof cargarInfoMes === 'function';
+  const tipos = conPendientes ? [PENDIENTES, ...TIPOS] : TIPOS;
+  let totalPendientes = null;
   contenedor.innerHTML = `
+    ${conPendientes ? `<button type="button" class="rp-movil" aria-haspopup="dialog">
+      <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+      <span class="rp-movil-texto"><strong></strong><small></small></span>
+      <ion-icon name="chevron-down-outline" aria-hidden="true"></ion-icon>
+    </button>` : ''}
     <div class="rp-segmentos" role="group" aria-label="Tipo de período">
-      ${TIPOS.map(t => `<button type="button" class="rp-segmento" data-tipo="${t.id}" aria-pressed="false">${t.texto}</button>`).join('')}
+      ${tipos.map(t => `<button type="button" class="rp-segmento" data-tipo="${t.id}" aria-pressed="false">${t.texto}</button>`).join('')}
     </div>
     <div class="rp-navegador" id="${idNavegador}">
       <button type="button" class="rp-flecha" data-paso="-1" aria-label="Período anterior"><ion-icon name="chevron-back-outline"></ion-icon></button>
@@ -119,7 +134,8 @@ export function crearBarraPeriodo(contenedor, {
       b.classList.toggle('is-activo', activo);
       b.setAttribute('aria-pressed', String(activo));
     });
-    navegador.hidden = p.tipo === 'rango';
+    navegador.hidden = p.tipo === 'rango' || p.tipo === 'todo';
+    if (conPendientes) pintarMovil(p);
     rango.hidden = p.tipo !== 'rango';
     navegador.querySelectorAll('.rp-flecha').forEach(b => { b.hidden = p.tipo === 'hoy'; });
     // Con períodos cerrados, la flecha «siguiente» se apaga cuando el siguiente aún no cierra.
@@ -139,18 +155,77 @@ export function crearBarraPeriodo(contenedor, {
     }
   }
 
-  contenedor.querySelectorAll('.rp-segmento').forEach(b => b.addEventListener('click', () => {
+  contenedor.querySelectorAll('.rp-segmento').forEach(b => b.addEventListener('click', () => elegirTipo(b.dataset.tipo)));
+
+  function elegirTipo(tipo) {
     const p = obtener();
-    const tipo = b.dataset.tipo;
     if (tipo === p.tipo) return;
     const hoy = hoyMedianoche();
-    if (tipo === 'rango') {
+    if (tipo === 'todo') {
+      cambiar({ tipo });
+    } else if (tipo === 'rango') {
       cambiar({ tipo, desde: p.desde || isoLocal(sumarDiaLocal(hoy, -6)), hasta: p.hasta || isoLocal(hoy) });
     } else {
       const nuevo = { tipo, fecha: tipo === 'hoy' ? isoLocal(hoy) : (p.fecha || isoLocal(hoy)) };
       cambiar(soloCerrados() ? normalizarPeriodoCerrado({ ...p, ...nuevo }) : nuevo);
     }
-  }));
+  }
+
+  // ---- Teléfono: un solo botón que abre una hoja inferior con las opciones ----
+  const botonMovil = contenedor.querySelector('.rp-movil');
+  botonMovil?.addEventListener('click', abrirHoja);
+
+  function pintarMovil(p) {
+    const activo = conPendientes();
+    contenedor.classList.toggle('rp-barra--pendientes', activo);
+    contenedor.querySelector('[data-tipo="todo"]').hidden = !activo;
+    const esTodo = p.tipo === 'todo';
+    const nombre = tipos.find(t => t.id === p.tipo)?.texto || '';
+    botonMovil.querySelector('strong').textContent = esTodo && totalPendientes != null ? `${nombre} · ${totalPendientes}` : nombre;
+    botonMovil.querySelector('small').textContent = esTodo ? 'Todo lo que falta, de cualquier fecha' : 'Incluye lo atrasado';
+  }
+
+  function abrirHoja() {
+    const actual = obtener().tipo;
+    const fondo = document.createElement('div');
+    fondo.className = 'rp-hoja-fondo';
+    fondo.innerHTML = `
+      <div class="rp-hoja" role="dialog" aria-modal="true" aria-label="¿Qué quieres ver?">
+        <div class="rp-hoja-cabecera">
+          <h3>¿Qué quieres ver?</h3>
+          <button type="button" class="rp-hoja-cerrar" aria-label="Cerrar"><ion-icon name="close-outline"></ion-icon></button>
+        </div>
+        ${tipos.map(t => `<button type="button" class="rp-hoja-opcion${t.id === actual ? ' is-activo' : ''}" data-tipo="${t.id}" aria-pressed="${t.id === actual}">
+          <span><strong>${t.id === 'dia' ? 'Un día' : t.texto}</strong><small>${AYUDAS[t.id]}</small></span>
+          ${t.id === actual ? '<ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>' : ''}
+        </button>`).join('')}
+      </div>`;
+    const botones = () => [...fondo.querySelectorAll('button')];
+    const cerrarHoja = () => {
+      document.removeEventListener('keydown', alTeclear, true);
+      document.body.style.overflow = '';
+      fondo.remove();
+      botonMovil.focus();
+    };
+    // Escape cierra y Tab no sale de la hoja.
+    function alTeclear(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); cerrarHoja(); return; }
+      if (e.key !== 'Tab') return;
+      const lista = botones();
+      const i = lista.indexOf(document.activeElement);
+      e.preventDefault();
+      lista[(i + (e.shiftKey ? lista.length - 1 : 1)) % lista.length].focus();
+    }
+    fondo.addEventListener('click', (e) => {
+      const opcion = e.target.closest('.rp-hoja-opcion');
+      if (opcion) { cerrarHoja(); elegirTipo(opcion.dataset.tipo); }
+      else if (e.target === fondo || e.target.closest('.rp-hoja-cerrar')) cerrarHoja();
+    });
+    document.addEventListener('keydown', alTeclear, true);
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(fondo);
+    (fondo.querySelector('.rp-hoja-opcion.is-activo') || botones()[0]).focus();
+  }
 
   navegador.querySelectorAll('.rp-flecha').forEach(b => b.addEventListener('click', () => {
     const p = obtener();
@@ -402,6 +477,8 @@ export function crearBarraPeriodo(contenedor, {
       + (alVerReporte ? '<button type="button" class="btn btn--ghost btn--sm" data-accion="ver-reporte">Ver reporte de este día</button>' : '');
     const acciones = conAcciones && iso === previa && botones ? `<div class="dp-info-acciones">${botones}</div>` : '';
     cont.innerHTML = titulo + cuerpo + acciones;
+    // Sin esto el día enfocado pierde el foco, redibuja el detalle y el primer clic en el botón se pierde.
+    cont.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', (e) => e.preventDefault()));
     const verDia = cont.querySelector('[data-accion="ver-dia"]');
     if (verDia) verDia.addEventListener('click', () => { cerrar(true); alVerVales(iso); });
     const verReporte = cont.querySelector('[data-accion="ver-reporte"]');
@@ -446,5 +523,6 @@ export function crearBarraPeriodo(contenedor, {
   });
 
   pintar();
-  return { pintar, cerrar: () => cerrar(false) };
+  const ponerTotal = (n) => { totalPendientes = n; pintar(); };
+  return { pintar, ponerTotal, cerrar: () => cerrar(false) };
 }

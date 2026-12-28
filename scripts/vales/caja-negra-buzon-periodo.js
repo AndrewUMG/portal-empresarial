@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // scripts/vales/caja-negra-buzon-periodo.js
-// Caja negra: el trabajo pendiente del taller y del diseñador se ve en el Buzón sea cual sea el período elegido.
+// Caja negra: «Pendientes» muestra todo el trabajo del taller y del diseñador; los períodos filtran y avisan cuántos quedan fuera.
 // Solo HTTP real contra un servidor en desarrollo o test; usa la base únicamente para preparar las cuentas.
 //   BASE_URL=http://127.0.0.1:3030 node scripts/vales/caja-negra-buzon-periodo.js
 // Base DESECHABLE: crea vales y cambia la clave de las cuentas que usa.
@@ -29,6 +29,7 @@ const LEJOS = iso(habil(dia(A, M + 1, 12)));           // entrega en el mes sigu
 const CERCA = iso(habil(dia(A, M, D + 8)));
 const lunes = D - ((HOY.getUTCDay() + 6) % 7);
 const PERIODOS = {
+  'pendientes': 'ventana=todo',
   'hoy': `ventana=rango&desde=${iso(HOY)}&hasta=${iso(HOY)}`,
   'esta semana': `ventana=rango&desde=${iso(dia(A, M, lunes))}&hasta=${iso(dia(A, M, lunes + 6))}`,
   'este mes': `ventana=mes&fecha=${iso(HOY)}`,
@@ -69,11 +70,20 @@ async function buzon(quien, periodo, extra = '') {
 }
 const esta = (datos, vale) => datos.vales.some(v => v.id === vale.id);
 
-// El vale (entrega el mes siguiente) se ve en todos los períodos.
-async function seVeSiempre(quien, vale, momento) {
-  const faltan = [];
-  for (const periodo of Object.keys(PERIODOS)) if (!esta(await buzon(quien, periodo), vale)) faltan.push(periodo);
-  chk(`${quien.papel} lo ve en todos los períodos — ${momento}`, !faltan.length, `no se ve en: ${faltan.join(', ')}`);
+// El vale (entrega el mes siguiente) sale en «Pendientes» y en su mes. En los períodos anteriores solo si espera al taller
+// (`fijo`); si no sale, el aviso debe contarlo y la cuenta cuadrar con «Pendientes».
+async function seVe(quien, vale, momento, fijo = false) {
+  const todo = await buzon(quien, 'pendientes');
+  const errores = [];
+  if (!esta(todo, vale)) errores.push('no está en Pendientes');
+  if (todo.pendientesOcultos) errores.push('Pendientes anuncia ocultos');
+  for (const periodo of Object.keys(PERIODOS).filter(p => p !== 'pendientes')) {
+    const datos = await buzon(quien, periodo);
+    const despues = ['mes de entrega', 'dos meses después'].includes(periodo);
+    if (esta(datos, vale) !== (fijo || despues)) errores.push(`${periodo}: ${esta(datos, vale) ? 'sale' : 'no sale'}`);
+    if (datos.total + (datos.pendientesOcultos || 0) !== todo.total) errores.push(`${periodo}: ${datos.total}+${datos.pendientesOcultos || 0} no suma ${todo.total}`);
+  }
+  chk(`${quien.papel}: Pendientes, períodos y aviso — ${momento}`, !errores.length, errores.join('; '));
 }
 async function noSeVe(quien, vale, momento) {
   const sobran = [];
@@ -81,8 +91,8 @@ async function noSeVe(quien, vale, momento) {
   chk(`${quien.papel} no lo ve — ${momento}`, !sobran.length, `se ve en: ${sobran.join(', ')}`);
 }
 async function contador(quien, clave, vale, momento) {
-  const todos = await buzon(quien, 'este mes');
-  const filtrado = await buzon(quien, 'este mes', `&filtroContador=${clave}`);
+  const todos = await buzon(quien, 'pendientes');
+  const filtrado = await buzon(quien, 'pendientes', `&filtroContador=${clave}`);
   chk(`${quien.papel}: tarjeta «${clave}» lo cuenta y lo filtra — ${momento}`, todos.contadores[clave] >= 1 && esta(filtrado, vale), `contador=${todos.contadores[clave]}`);
 }
 
@@ -142,41 +152,41 @@ async function contador(quien, clave, vale, momento) {
   // --- Camino completo del vale del mes siguiente ---
   const r = (accion) => `/api/vales/${primero.id}/${accion}`;
   await autorizar(jefe, primero, 'el vale');
-  await seVeSiempre(encargado, primero, 'por verificar');
+  await seVe(encargado, primero, 'por verificar', true);
   await contador(encargado, 'porAsignar', primero, 'por verificar');
   if (otroEncargado) await noSeVe(otroEncargado, primero, 'no es de su taller');
 
   await paso(encargado, 'el encargado verifica los adjuntos (botón del sobre)', r('verificar-adjuntos'), {});
-  await seVeSiempre(encargado, primero, 'pendiente de asignación (caso reportado)');
+  await seVe(encargado, primero, 'pendiente de asignación (caso reportado)');
   await contador(encargado, 'porAsignar', primero, 'pendiente de asignación');
   await noSeVe(disenador, primero, 'todavía sin asignar');
 
   await paso(encargado, 'el encargado asigna al diseñador', r('asignar'), { disenadorId: taller.disenador_id });
-  await seVeSiempre(encargado, primero, 'asignado');
-  await seVeSiempre(disenador, primero, 'asignado');
+  await seVe(encargado, primero, 'asignado');
+  await seVe(disenador, primero, 'asignado');
   await contador(encargado, 'asignadosDisenadores', primero, 'asignado');
   await contador(disenador, 'asignados', primero, 'asignado');
   if (otroDisenador) await noSeVe(otroDisenador, primero, 'no está asignado a esa persona');
 
   await paso(disenador, 'el diseñador comienza', r('comenzar'), {});
-  await seVeSiempre(disenador, primero, 'en proceso');
-  await seVeSiempre(encargado, primero, 'en proceso');
+  await seVe(disenador, primero, 'en proceso');
+  await seVe(encargado, primero, 'en proceso');
   await paso(disenador, 'el diseñador pausa', r('pausar'), {});
-  await seVeSiempre(disenador, primero, 'en pausa');
-  await seVeSiempre(encargado, primero, 'en pausa');
+  await seVe(disenador, primero, 'en pausa');
+  await seVe(encargado, primero, 'en pausa');
   await paso(disenador, 'el diseñador reanuda', r('reanudar'), {});
 
   const propuesta = () => { const f = new FormData(); f.append('idempotencyKey', crypto.randomUUID()); f.append('propuesta', new Blob([pdf], { type: 'application/pdf' }), 'propuesta.pdf'); return f; };
   await paso(disenador, 'el diseñador entrega la propuesta', r('entregar'), propuesta());
-  await seVeSiempre(encargado, primero, 'en revisión');
-  await seVeSiempre(disenador, primero, 'en revisión');
+  await seVe(encargado, primero, 'en revisión');
+  await seVe(disenador, primero, 'en revisión');
   await contador(encargado, 'porRevisar', primero, 'en revisión');
   await contador(disenador, 'enRevision', primero, 'en revisión');
 
   await paso(encargado, 'el encargado devuelve la propuesta', r('revisar'), { aprobar: false, disenadorReasignadoId: taller.disenador_id });
-  await seVeSiempre(encargado, primero, 'devuelto al diseñador');
-  await seVeSiempre(disenador, primero, 'devuelto al diseñador');
-  const fila = (await buzon(disenador, 'este mes')).vales.find(v => v.id === primero.id);
+  await seVe(encargado, primero, 'devuelto al diseñador');
+  await seVe(disenador, primero, 'devuelto al diseñador');
+  const fila = (await buzon(disenador, 'pendientes')).vales.find(v => v.id === primero.id);
   if (fila && fila.estado_taller === 'ASIGNADO') await paso(disenador, 'el diseñador vuelve a comenzar', r('comenzar'), {});
   await paso(disenador, 'el diseñador entrega de nuevo', r('entregar'), propuesta());
   await paso(encargado, 'el encargado aprueba', r('revisar'), { aprobar: true });
@@ -192,9 +202,9 @@ async function contador(quien, clave, vale, momento) {
   const segundo = await paso(vendedor, 'el asesor crea un segundo vale', '/api/vales', formulario(LEJOS));
   await autorizar(jefe, segundo, 'el segundo');
   await paso(encargado, 'el encargado rechaza los adjuntos', `/api/vales/${segundo.id}/rechazar-adjuntos`, { mensaje: 'Faltan los adjuntos.' });
-  await seVeSiempre(encargado, segundo, 'adjuntos rechazados');
+  await seVe(encargado, segundo, 'adjuntos rechazados');
   await paso(vendedor, 'el asesor responde', `/api/vales/${segundo.id}/responder-adjuntos`, { mensaje: 'Ya los envié.', tallerId: taller.id });
-  await seVeSiempre(encargado, segundo, 'adjuntos respondidos');
+  await seVe(encargado, segundo, 'adjuntos respondidos', true);
 
   // --- Un vale con entrega en el período actual no cambia ---
   if (CERCA.slice(0, 7) === iso(HOY).slice(0, 7)) {
@@ -208,6 +218,11 @@ async function contador(quien, clave, vale, momento) {
 
   // --- Lo que no debe cambiar ---
   chk('el Buzón del asesor sigue filtrando por período', esta(await buzon(vendedor, 'este mes'), segundo) === asesorAntes && esta(await buzon(vendedor, 'mes de entrega'), segundo));
+  const conFiltro = await buzon(encargado, 'este mes', '&filtroContador=porAsignar');
+  const sinFiltro = await buzon(encargado, 'pendientes', '&filtroContador=porAsignar');
+  chk('con una tarjeta activa el aviso cuenta solo lo de esa tarjeta', conFiltro.total + (conFiltro.pendientesOcultos || 0) === sinFiltro.total);
+  chk('el asesor no recibe el aviso', !(await buzon(vendedor, 'este mes')).pendientesOcultos);
+  chk('«Trabajo realizado» no recibe el aviso', !(await buzon(encargado, 'este mes', '&vista=trabajo')).pendientesOcultos);
   const malo = await encargado.pedir('GET', '/api/vales?ventana=semanas');
   chk('un período inválido sigue respondiendo 400', malo.status === 400, `status ${malo.status}`);
 
