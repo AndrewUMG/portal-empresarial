@@ -890,5 +890,5 @@
   .filtro-bloqueadas strong { margin-left: auto; }
   .filtro-bloqueadas strong::before { content: none; }
   .usuarios-vista .data-table td.estado-cell { flex-wrap: wrap; }
-  .usuarios-vista .btn-desbloquear { flex: 1 0 100%; min-height: 44px; margin-left: 0; background: var(--color-primary); color: #fff; font-size: var(--text-sm); border-radius: var(--radius-md); }
+  .usuarios-vista .btn-desbloquear { flex: 1 0 100%; min-height: 44px; margin-left: 0; background: var(--color-primary-dark); color: #fff; font-size: var(--text-sm); border-radius: var(--radius-md); }
 }
