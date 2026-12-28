@@ -48,6 +48,7 @@ export function renderUsuarios() {
       <div class="usuarios-titulo">
         <h2>Gestionar Usuarios</h2>
         <p>${r.total} usuarios · ${r.activos} activos · ${r.inactivos} inactivos · ${r.rolesEnUso} roles en uso</p>
+        <button type="button" class="filtro-bloqueadas" id="btn-bloqueadas" hidden><ion-icon name="lock-closed-outline"></ion-icon><span></span><strong></strong></button>
       </div>
       <button class="btn btn--primary" id="btn-nuevo-usuario"><ion-icon name="add-outline"></ion-icon> Nuevo Usuario</button>
     </div>
@@ -67,6 +68,7 @@ export function renderUsuarios() {
   `;
   renderDominiosCorreo($('#dominios-correo'));
   renderFilasUsuarios();
+  $('#btn-bloqueadas').addEventListener('click', () => { state.soloBloqueadas = !state.soloBloqueadas; renderFilasUsuarios(); });
   $('#filtro-tienda-usuarios-cont').appendChild(crearFiltroTiendas({
     tiendas: state.catalogoTiendas,
     valorActual: state.filtroTiendaUsuarios,
@@ -87,7 +89,13 @@ export function renderUsuarios() {
 export function renderFilasUsuarios() {
   const filtro = state.busquedaUsuarios.trim().toLowerCase();
   const tiendasFiltro = new Set(resolverTiendaIds(state.filtroTiendaUsuarios, state.catalogoTiendas));
+  const bloqueadas = state.usuarios.filter(estaBloqueado).length;
+  // Sin bloqueadas el filtro se apaga solo: si no, la tabla quedaría vacía y sin botón para salir.
+  if (!bloqueadas) state.soloBloqueadas = false;
+  pintarFiltroBloqueadas(bloqueadas);
+
   const filas = state.usuarios.filter(u => {
+    if (state.soloBloqueadas && !estaBloqueado(u)) return false;
     const coincideBusqueda = !filtro ||
       u.nombre.toLowerCase().includes(filtro) ||
       u.email.toLowerCase().includes(filtro) ||
@@ -104,12 +112,12 @@ export function renderFilasUsuarios() {
     tbody.innerHTML = `<tr><td colspan="6" class="tabla-vacia"><div class="buzon-vacio"><ion-icon name="people-outline"></ion-icon><p>No hay usuarios que coincidan con la búsqueda.</p></div></td></tr>`;
   } else {
     tbody.innerHTML = filas.map(u => `
-      <tr>
+      <tr${estaBloqueado(u) ? ' class="fila-bloqueada"' : ''}>
         <td data-label="Nombre">${escapeHtml(u.nombre)}</td>
         <td data-label="Correo">${escapeHtml(u.email)}</td>
         <td data-label="Rol">${escapeHtml(u.rol_nombre)}${u.accesos_adicionales ? ` <span class="accesos-marca" title="Permisos sumados a los de su rol">+${u.accesos_adicionales} ${u.accesos_adicionales === 1 ? 'acceso' : 'accesos'}</span>` : ''}${u.tienda_nombre ? `<div class="tabla-secundaria">${escapeHtml(u.tienda_nombre)}</div>` : ''}</td>
         <td data-label="Países">${u.paises_asignados ? escapeHtml(u.paises_asignados) : '-'}</td>
-        <td data-label="Estado">${insigniaEstado(u)}</td>
+        <td data-label="Estado" class="estado-cell">${insigniaEstado(u)}</td>
         <td data-label="Acciones" class="acciones-cell" data-usuario-id="${u.id}"></td>
       </tr>
     `).join('');
@@ -118,13 +126,14 @@ export function renderFilasUsuarios() {
       // disponible sobre él.
       if (Number(u.rol_id) === ROL_ADMINISTRADOR) return;
       const celda = tbody.querySelector(`[data-usuario-id="${u.id}"]`);
-      if (u.bloqueado && u.activo) {
+      if (estaBloqueado(u)) {
         const btnDesbloquear = document.createElement('button');
         btnDesbloquear.type = 'button';
-        btnDesbloquear.className = 'btn btn--ghost btn--sm';
-        btnDesbloquear.textContent = 'Desbloquear';
+        btnDesbloquear.className = 'btn-desbloquear';
+        btnDesbloquear.setAttribute('aria-label', `Desbloquear la cuenta de ${u.nombre}`);
+        btnDesbloquear.innerHTML = '<ion-icon name="lock-open-outline"></ion-icon> Desbloquear';
         btnDesbloquear.addEventListener('click', () => desbloquearCuenta(u, btnDesbloquear));
-        celda.appendChild(btnDesbloquear);
+        celda.closest('tr').querySelector('.estado-cell').appendChild(btnDesbloquear);
       }
 
       const btnEditar = document.createElement('button');
@@ -155,18 +164,30 @@ export function renderFilasUsuarios() {
 
       const btnToggle = document.createElement('button');
       btnToggle.className = `btn-icon candado-estado ${u.activo ? 'candado-activo' : 'candado-inactivo'}`;
-      btnToggle.title = u.activo ? 'Usuario activo — clic para bloquear' : 'Usuario bloqueado — clic para activar';
+      btnToggle.title = u.activo ? 'Usuario activo — clic para desactivar' : 'Usuario inactivo — clic para activar';
       btnToggle.setAttribute('aria-label', btnToggle.title);
-      btnToggle.innerHTML = `<ion-icon name="${u.activo ? 'lock-open-outline' : 'lock-closed-outline'}"></ion-icon>`;
+      btnToggle.innerHTML = `<ion-icon name="power-outline"></ion-icon>`;
       btnToggle.addEventListener('click', () => toggleActivoUsuario(u));
       celda.appendChild(btnToggle);
     });
   }
 }
 
+function estaBloqueado(u) {
+  return Boolean(u.bloqueado && u.activo);
+}
+
+function pintarFiltroBloqueadas(total) {
+  const boton = $('#btn-bloqueadas');
+  boton.hidden = !total;
+  boton.setAttribute('aria-pressed', String(Boolean(state.soloBloqueadas)));
+  boton.querySelector('span').textContent = total === 1 ? '1 cuenta bloqueada' : `${total} cuentas bloqueadas`;
+  boton.querySelector('strong').textContent = state.soloBloqueadas ? 'Ver todos' : 'Ver';
+}
+
 function insigniaEstado(u) {
   if (!u.activo) return '<span class="badge badge-inactivo">Inactivo</span>';
-  if (u.bloqueado) return '<span class="badge badge-bloqueada">Bloqueada por intentos</span>';
+  if (u.bloqueado) return '<span class="badge badge-bloqueada" title="Bloqueada por intentos"><ion-icon name="lock-closed-outline"></ion-icon> Bloqueada</span>';
   return '<span class="badge badge-activo">Activo</span>';
 }
 

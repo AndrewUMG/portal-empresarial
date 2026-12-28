@@ -44,6 +44,7 @@ export async function abrirModalUsuario(usuario) {
     : `<div class="form-field">
         <label>Contraseña${esEdicion ? ' (dejar vacío para no cambiar)' : ''}</label>
         <input type="password" id="input-password" autocomplete="new-password">
+        ${esEdicion && usuario.bloqueado ? '<p class="accesos-aviso aviso-desbloqueo">La cuenta está bloqueada por intentos. Al guardar una contraseña nueva también se desbloquea.</p>' : ''}
       </div>`;
 
   const campoRol = esEdicion
@@ -113,6 +114,13 @@ export async function abrirModalUsuario(usuario) {
         renderTelefono();
       }
     }).elemento);
+  }
+
+  const campoClave = overlay.querySelector('#input-password');
+  if (esEdicion && usuario.bloqueado && campoClave) {
+    campoClave.addEventListener('input', () => {
+      overlay.querySelector('#btn-guardar').textContent = campoClave.value ? 'Guardar y desbloquear' : 'Guardar';
+    });
   }
 
   overlay.querySelector('#btn-cerrar').addEventListener('click', cerrar);
