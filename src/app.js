@@ -27,8 +27,12 @@ const adminRoutes = require('./modules/admin/routes');
 const promptsRoutes = require('./modules/prompts/routes');
 const viaticosRoutes = require('./modules/viaticos/routes');
 const incidenciasRoutes = require('./modules/incidencias/routes');
+const ticketsRoutes = require('./modules/tickets/routes');
+const ticketsCierreWatcher = require('./modules/tickets/cierreWatcher');
+const ticketsRetencionWatcher = require('./modules/tickets/retencionWatcher');
 const tiemposRoutes = require('./modules/tiempos/routes');
 const proyectosRoutes = require('./modules/proyectos/routes');
+const pilotosRoutes = require('./modules/pilotos/routes');
 const pantallasRoutes = require('./modules/pantallas/routes');
 const rutasTelevision = require('./modules/pantallas/rutasPublicas');
 const { LIMITE_CUERPO: LIMITE_CUERPO_PANTALLAS } = require('./modules/pantallas/constantes');
@@ -148,6 +152,10 @@ app.use('/api/prompts', requireAuth, requirePermission('prompts.ver'), promptsRo
 app.use('/api/viaticos', requireAuth, requirePermission('viaticos.ver'), viaticosRoutes);
 // Rutas de API del módulo Incidencias
 app.use('/api/incidencias', requireAuth, requirePermission('incidencias.ver'), incidenciasRoutes);
+// Rutas de API del módulo Tickets IT
+app.use('/api/tickets', requireAuth, requirePermission('tickets.ver'), ticketsRoutes);
+// Rutas de API del módulo Pilotos y Envíos (la configuración exige además pilotos.administrar)
+app.use('/api/pilotos', requireAuth, requirePermission('pilotos.ver'), pilotosRoutes);
 // Calculadora de Tiempos (editar la tabla exige además tiempos.administrar)
 app.use('/api/tiempos', requireAuth, requirePermission('tiempos.ver'), tiemposRoutes);
 // Rutas de API del módulo Proyectos (la administración exige además proyectos.administrar)
@@ -170,6 +178,8 @@ borradorViaticosWatcher.iniciar();
 rechazoViaticosWatcher.iniciar();
 retencionArchivosWatcher.iniciar();
 retencionFotosIncidenciasWatcher.iniciar();
+ticketsCierreWatcher.iniciar();
+ticketsRetencionWatcher.iniciar();
 proyectosWatcher.iniciar();
 notificacionLimpieza.iniciar();
 
@@ -183,7 +193,7 @@ app.get('/api/modules', requireAuth, (req, res) => {
 
   // Filtrar módulos en base a los permisos del usuario
   const userModules = MODULOS.filter(modulo => {
-    return permissions.includes(modulo.permission);
+    return !modulo.oculto && permissions.includes(modulo.permission);
   });
 
   return res.json(userModules);

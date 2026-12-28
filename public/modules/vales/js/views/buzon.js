@@ -2,7 +2,8 @@ import { state } from '../state.js';
 import { $, $$ } from '../utils/dom.js';
 import { ROL, ROLES_CON_SIDEBAR, esDeTallerODisenador, rolVista, esSupervisor } from '../config/roles.js';
 import { CONTADORES_CONFIG } from '../config/contadores.js';
-import { aplicarVentanaAQuery } from '../utils/ventana.js';
+import { aplicarVentanaAQuery, usaPendientes, ventanaActiva } from '../utils/ventana.js';
+import { verPendientes, ponerTotalPendientes } from '../layout/toolbar.js';
 import { paramsDeTienda, resolverTiendaIds, resolverAsesorIds, valorVigente } from '../utils/filtroTiendas.js';
 import { puede, tienePermiso, usaEstadosVisibles, esAccionDeTrabajoVisible, puedeLeerConversacionAdjuntos } from '../permisos.js';
 import { celdaEstado } from '../components/pipeline.js';
@@ -69,6 +70,8 @@ export async function cargarBuzon() {
     state.vales = data.vales || [];
     state.contadores = data.contadores || {};
     state.mensajeVacio = data.mensajeVacio || '';
+    state.pendientesOcultos = data.pendientesOcultos || 0;
+    if (usaPendientes() && ventanaActiva().tipo === 'todo') ponerTotalPendientes(data.total ?? state.vales.length);
     state.paginacion.total = data.total ?? state.vales.length;
     state.paginacion.hasMore = !!data.hasMore;
     state.paginacion.cursor = data.nextCursor ?? null;
@@ -233,6 +236,13 @@ export function columnasVisibles() {
   return visibles.length || todas.length;
 }
 
+function pintarAvisoPendientes(ocultos) {
+  const aviso = $('#aviso-pendientes');
+  aviso.hidden = !ocultos;
+  aviso.querySelector('span').textContent = `Hay ${ocultos} ${ocultos === 1 ? 'pendiente' : 'pendientes'} con entrega posterior.`;
+  aviso.querySelector('button').onclick = verPendientes;
+}
+
 export function renderTabla() {
   // El filtro de estado y el orden por columna ya vienen resueltos del
   // servidor (viajan en la query); acá solo se pinta `state.vales` tal cual
@@ -240,6 +250,23 @@ export function renderTabla() {
   const filas = state.vales;
 
   const tbody = $('#buzon-tbody');
+  const ocultos = usaPendientes() ? state.pendientesOcultos : 0;
+  // Sin filas y sin búsqueda, la propia pantalla vacía ofrece verlos; en los demás casos, el aviso.
+  const vacioConOcultos = ocultos > 0 && filas.length === 0 && !state.busqueda;
+  pintarAvisoPendientes(vacioConOcultos ? 0 : ocultos);
+  if (vacioConOcultos) {
+    tbody.innerHTML = `
+      <tr><td colspan="${columnasVisibles()}" class="tabla-vacia">
+        <div class="buzon-vacio">
+          <ion-icon name="calendar-outline"></ion-icon>
+          <h3>${ventanaActiva().tipo === 'hoy' ? 'Nada vence hoy' : 'Nada vence en este período'}</h3>
+          <p>Tienes ${ocultos} ${ocultos === 1 ? 'pendiente' : 'pendientes'} con entrega posterior.</p>
+          <button type="button" class="btn btn--primary" id="btn-ver-pendientes">${ocultos === 1 ? 'Ver el pendiente' : `Ver los ${ocultos} pendientes`}</button>
+        </div>
+      </td></tr>`;
+    $('#btn-ver-pendientes').addEventListener('click', verPendientes);
+    return;
+  }
   if (filas.length === 0) {
     const esBusqueda = !!state.busqueda;
     const sinVentas = !esBusqueda && state.filtroContador === 'porConfirmarOv';

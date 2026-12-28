@@ -492,7 +492,13 @@ class ValeBuzonService {
     const hilosRechazo = await valeRechazoPropuestaService.hilosVisibles(usuario, paginaCruda.map(v => ({ id: v.id, asesor_id: v.asesor_id })));
     const pagina = paginaCruda.map(v => ({ ...v, hilos_rechazo_propuesta: hilosRechazo.get(v.id) || [], propuestaOtroTallerNueva: conPropuestaNueva.has(v.id), propuestasOtrosAplica: conHermano.has(v.id), persona: v._propio ? null : personaDe(v), pipeline: calcularPipeline(v, esMios || v._propio ? { rolId: ROL.ASESOR } : { rolId: usuario.rolId, heredaDeRolId: usuario.heredaDeRolId, permissions: usuario.permissions }) }));
     const nextCursor = pagina.length ? claveFila(pagina[pagina.length - 1]) : null;
+    // Cuántos más saldrían en «Pendientes» con los mismos filtros; solo en la primera página del Buzón de taller y diseñador.
+    const cuentaOcultos = vista === 'buzon' && ventana.tipo !== 'todo' && !filtros.cursor && [ROL.ENCARGADO_DISENO, ROL.DISENADOR].includes(rol);
+    const pendientesOcultos = cuentaOcultos
+      ? Math.max(0, (await this.obtenerBuzon(usuario, { ...filtros, ventana: 'todo', offset: 0 })).total - total)
+      : 0;
     return {
+      ...(pendientesOcultos ? { pendientesOcultos } : {}),
       vales: pagina,
       contadores: resultado.contadores,
       total,

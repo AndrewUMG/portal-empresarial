@@ -2,6 +2,7 @@
 // Consultas de usuario con nombre acotadas al módulo Vales (evita acoplar el módulo
 // a src/core/auth, que resuelve identidad/JWT, no datos de negocio de otros actores).
 const db = require('../../../config/database');
+const { tienePermisoSql } = require('../../../core/permissions/permisosUsuarioSql');
 
 class UsuarioValeRepository {
   async obtenerPorId(id) {
@@ -53,12 +54,12 @@ class UsuarioValeRepository {
       `SELECT DISTINCT u.id, u.nombre, u.email, a.tienda_id
        FROM usuarios u
        JOIN asesores a ON a.usuario_id = u.id
-       WHERE EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id WHERE rp.rol_id = u.rol_id AND p.codigo = 'vales.crear') AND u.activo = 1 AND (
+       WHERE ${tienePermisoSql('u', 'vales.crear')} AND u.activo = 1 AND (
          (NOT EXISTS (SELECT 1 FROM asesor_supervisores x WHERE x.asesor_id = u.id)
            AND u.id <> ?
            AND EXISTS (SELECT 1 FROM supervisor_tiendas st WHERE st.tienda_id = a.tienda_id AND st.usuario_id = ?))
          OR EXISTS (SELECT 1 FROM asesor_supervisores x JOIN usuarios sup ON sup.id = x.supervisor_id
-                    WHERE x.asesor_id = u.id AND x.supervisor_id = ? AND sup.activo = 1 AND EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id WHERE rp.rol_id = sup.rol_id AND p.codigo = 'vales.supervisar'))
+                    WHERE x.asesor_id = u.id AND x.supervisor_id = ? AND sup.activo = 1 AND ${tienePermisoSql('sup', 'vales.supervisar')})
        )
        ORDER BY u.nombre`,
       [supervisorId, supervisorId, supervisorId],
@@ -93,7 +94,7 @@ class UsuarioValeRepository {
     return db.query(
       `SELECT DISTINCT u.id, u.nombre, u.email
        FROM usuarios u
-       WHERE EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id WHERE rp.rol_id = u.rol_id AND p.codigo = 'vales.supervisar') AND u.activo = 1 AND (
+       WHERE ${tienePermisoSql('u', 'vales.supervisar')} AND u.activo = 1 AND (
          EXISTS (SELECT 1 FROM asesor_supervisores x WHERE x.asesor_id = ? AND x.supervisor_id = u.id)
          OR (NOT EXISTS (SELECT 1 FROM asesor_supervisores x WHERE x.asesor_id = ?)
              AND EXISTS (SELECT 1 FROM supervisor_tiendas st JOIN asesores a ON a.tienda_id = st.tienda_id WHERE st.usuario_id = u.id AND a.usuario_id = ?))

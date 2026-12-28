@@ -48,6 +48,7 @@ Las migraciones de `database/migrations/` tocan solo la base del propio entorno,
 | Borrar archivos de Viáticos (fotos de defectos, PDF y comprobantes) al modificar o dar de baja una solicitud | `supabaseStorage.eliminar` (vía `archivosViaticoService.eliminarArchivos`) | Solo en producción |
 | Borrar el PDF de un recibo de Viáticos al quitarlo o si falla su registro (bucket de recibos) | `supabaseStorage.viaticosRecibos.eliminar` (vía `archivosViaticoService.eliminarRecibos`) | Solo en producción |
 | Purga de fotos de Incidencias (reporte y avances) por antigüedad desde el cierre, según el parámetro `meses_retencion_fotos` (0 = conservar siempre) | `retencionFotosWatcher` (Incidencias) | Solo en producción |
+| Purga de fotos y adjuntos de Tickets IT por antigüedad desde el cierre o la anulación, sin borrar la firma, la orden firmada ni el registro, según `meses_retencion_archivos` (0 = conservar siempre) | `retencionWatcher` (Tickets) | Solo en producción |
 | Enviar notificaciones push (Web Push) a los dispositivos suscritos | `pushService` (`src/core/notifications`) | Excepción: producción, staging y desarrollo, cada uno con sus claves (ver abajo) |
 
 Hoy el código no envía correos ni webhooks. Detalle del borrado de archivos: `.agents/modulos/vales de arte/documentacion/storage_solo_produccion.md`.
@@ -72,7 +73,7 @@ Variables opcionales (excepción a «todas obligatorias»): `VAPID_PUBLIC_KEY`, 
 - `NODE_ENV=staging`. Con HTTPS, la cookie de sesión va con `Secure` en `staging` y `production`.
 - `JWT_SECRET` distinto al de producción: con el mismo, un token de producción sería aceptado en pruebas.
 - `SOCKET_CORS_ORIGIN` con el dominio de pruebas.
-- Un bucket propio para `SUPABASE_STORAGE_BUCKET_VALES`, otro (o el mismo) para `SUPABASE_STORAGE_BUCKET_VALES_BORRADORES`, y uno para cada una de `SUPABASE_STORAGE_BUCKET_VIATICOS`, `SUPABASE_STORAGE_BUCKET_VIATICOS_RECIBOS`, `SUPABASE_STORAGE_BUCKET_INCIDENCIAS` y `SUPABASE_STORAGE_BUCKET_PANTALLAS` (público); ninguno puede ser el de producción. Si las claves de Supabase son las de producción (mismo proyecto), esas variables son lo único que separa ambos entornos para las subidas.
+- Un bucket propio para `SUPABASE_STORAGE_BUCKET_VALES`, otro (o el mismo) para `SUPABASE_STORAGE_BUCKET_VALES_BORRADORES`, y uno para cada una de `SUPABASE_STORAGE_BUCKET_VIATICOS`, `SUPABASE_STORAGE_BUCKET_VIATICOS_RECIBOS`, `SUPABASE_STORAGE_BUCKET_INCIDENCIAS`, `SUPABASE_STORAGE_BUCKET_PANTALLAS` (público) y `SUPABASE_STORAGE_BUCKET_TICKETS` (público, como el de Incidencias); ninguno puede ser el de producción. Si las claves de Supabase son las de producción (mismo proyecto), esas variables son lo único que separa ambos entornos para las subidas.
 - Una base restaurada de producción guarda URLs de archivos reales: leerlas no modifica nada, pero generar un PDF viejo descarga esos archivos.
 - Para restaurar staging desde producción: `npm run staging:refrescar` (ver `reglas_refresco_staging.md`).
 - La base de staging lleva la marca `parametros_sistema.entorno = 'staging'` (se pone una vez con `npm run staging:marcar`).

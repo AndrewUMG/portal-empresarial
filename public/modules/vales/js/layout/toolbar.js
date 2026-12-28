@@ -7,6 +7,7 @@ import { leerPeriodo, guardarPeriodo } from '../utils/periodoRecordado.js';
 import { hoyMedianoche, isoLocal } from '../utils/fechas.js';
 import { cargarBuzon } from '../views/buzon.js';
 import { crearFiltroTiendas } from '/js/menuCascada.js';
+import { usaPendientes, ventanaActiva } from '../utils/ventana.js';
 import { sincronizarAlcance, guardarAlcance } from '../utils/alcanceVales.js';
 import { resolverTiendaIds, resolverAsesorIds, valorDeAsesor } from '/js/filtroCascada.js';
 import { restaurarFiltrosReportes2 } from '../utils/filtrosReportes2.js';
@@ -32,13 +33,22 @@ function guardarFiltroTienda(valor) {
 // Controles de la barra que hay que repintar cuando el buzón se acomoda solo (al abrir un aviso).
 let barraPeriodo = null;
 let menuTienda = null;
+export const repintarBarraPeriodo = () => barraPeriodo?.pintar();
+export const ponerTotalPendientes = (total) => barraPeriodo?.ponerTotal(total);
+
+export function verPendientes() {
+  state.ventanaBuzon = null;
+  repintarBarraPeriodo();
+  cargarBuzon();
+}
+
 // Se cumple cuando la selección guardada en el servidor ya está aplicada al selector.
 export let filtroSincronizado = Promise.resolve();
 
 // `quitarTienda`: solo cuando la tienda del vale no se puede marcar; la selección guardada no cambia.
 export function mostrarEnBuzon(ventana, busqueda, { quitarTienda = false } = {}) {
   Object.assign(state, {
-    ventana, busqueda, filtroContador: null, soloAtrasados: false, soloRechazos: false, soloModificados: false,
+    ventana, ventanaBuzon: null, busqueda, filtroContador: null, soloAtrasados: false, soloRechazos: false, soloModificados: false,
     disenadorFiltro: '', sort: { key: null, dir: null }
   });
   $('#filtro-texto').value = busqueda;
@@ -57,17 +67,23 @@ export function wireToolbar() {
   // Misma barra de período que Reportes (Hoy · Día · Semana · Mes · Desde–Hasta), con su propio estado: state.ventana.
   // Solo se recuerda lo que elige el usuario: abrir un aviso mueve el período sin guardarlo.
   state.ventana = leerPeriodo(state.user.id, isoLocal(hoyMedianoche()));
-  const cambiarVentana = (ventana) => { state.ventana = ventana; guardarPeriodo(state.user.id, ventana); barra.pintar(); cargarBuzon(); };
+  const cambiarVentana = (ventana) => {
+    if (usaPendientes()) state.ventanaBuzon = ventana.tipo === 'todo' ? null : ventana;
+    else { state.ventana = ventana; guardarPeriodo(state.user.id, ventana); }
+    barra.pintar();
+    cargarBuzon();
+  };
   // Quien tiene vales.ver_cupo ve el cupo de los talleres por día; el Encargado/Asistente, cuántos vales tiene
   // su taller; el Diseñador, cuántas asignaciones suyas.
   const permisos = state.user.permissions || [];
   const conInfoPorDia = permisos.includes('vales.ver_cupo') || esDeTallerODisenador(state.user);
   const barra = crearBarraPeriodo($('#ventana-barra'), {
     prefijo: 'vt',
-    obtener: () => state.ventana,
+    obtener: ventanaActiva,
+    conPendientes: usaPendientes,
     alCambiar: cambiarVentana,
     cargarInfoMes: conInfoPorDia ? obtenerCalendarioBuzon : null,
-    alVerVales: (iso) => cambiarVentana({ ...state.ventana, tipo: 'dia', fecha: iso }),
+    alVerVales: (iso) => cambiarVentana({ ...ventanaActiva(), tipo: 'dia', fecha: iso }),
     alVerReporte: permisos.includes('vales.ver_reportes') ? verReporteDelDia : null
   });
   barraPeriodo = barra;

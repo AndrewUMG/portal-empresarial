@@ -1,13 +1,14 @@
 // src/modules/incidencias/repositories/equipoRepository.js
 // Equipos: quién supervisa a quién entre las personas que solo reportan (SQL de la configuración y de «Pasar a…»).
 const db = require('../../../config/database');
+const { tienePermisoSql } = require('../../../core/permissions/permisosUsuarioSql');
 
-// El permiso `codigo` lo tiene el rol del usuario `col`.
-const conPermiso = (col, codigo) => `EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = '${codigo}' WHERE rp.rol_id = ${col})`;
+// El usuario `u` tiene el permiso `codigo`, por su rol o como acceso adicional.
+const conPermiso = (u, codigo) => tienePermisoSql(u, codigo);
 
 // El usuario `u` solo reporta: puede reportar y no asigna, atiende ni verifica.
-const SOLO_REPORTA = `${conPermiso('u.rol_id', 'incidencias.reportar')} AND NOT ${conPermiso('u.rol_id', 'incidencias.asignar')}
-  AND NOT ${conPermiso('u.rol_id', 'incidencias.resolver')} AND NOT ${conPermiso('u.rol_id', 'incidencias.verificar')}`;
+const SOLO_REPORTA = `${conPermiso('u', 'incidencias.reportar')} AND NOT ${conPermiso('u', 'incidencias.asignar')}
+  AND NOT ${conPermiso('u', 'incidencias.resolver')} AND NOT ${conPermiso('u', 'incidencias.verificar')}`;
 
 // Solo se ofrece como supervisor quien hoy puede abrir el módulo y repartir lo que le llegue.
 const puedeSupervisar = (col) => `${conPermiso(col, 'incidencias.ver')} AND ${conPermiso(col, 'incidencias.asignar')}`;
@@ -15,11 +16,11 @@ const puedeSupervisar = (col) => `${conPermiso(col, 'incidencias.ver')} AND ${co
 // Sin supervisor propio: ni un equipo activo con supervisores activos, ni supervisores asignados en Administración.
 const SIN_SUPERVISOR = `NOT EXISTS (SELECT 1 FROM incidencia_equipo_miembros m JOIN incidencia_equipos q ON q.id = m.equipo_id AND q.activo = 1
     JOIN incidencia_equipo_supervisores s ON s.equipo_id = q.id AND s.usuario_id <> m.usuario_id JOIN usuarios us ON us.id = s.usuario_id AND us.activo = 1
-    WHERE m.usuario_id = u.id AND ${puedeSupervisar('us.rol_id')})
+    WHERE m.usuario_id = u.id AND ${puedeSupervisar('us')})
   AND NOT EXISTS (SELECT 1 FROM asesor_supervisores x JOIN usuarios ux ON ux.id = x.supervisor_id AND ux.activo = 1
-    WHERE x.asesor_id = u.id AND ${puedeSupervisar('ux.rol_id')})`;
+    WHERE x.asesor_id = u.id AND ${puedeSupervisar('ux')})`;
 
-const PUEDE_SUPERVISAR = puedeSupervisar('u.rol_id');
+const PUEDE_SUPERVISAR = puedeSupervisar('u');
 
 class EquipoRepository {
   // --- «Pasar a…» ---
@@ -57,7 +58,7 @@ class EquipoRepository {
 
   async conAcceso(ids, ejecutor = db) {
     if (!ids.length) return new Set();
-    const filas = await ejecutor.query(`SELECT u.id FROM usuarios u WHERE u.id IN (?) AND ${conPermiso('u.rol_id', 'incidencias.ver')}`, [ids], 'incidencias_equipos:con_acceso');
+    const filas = await ejecutor.query(`SELECT u.id FROM usuarios u WHERE u.id IN (?) AND ${conPermiso('u', 'incidencias.ver')}`, [ids], 'incidencias_equipos:con_acceso');
     return new Set(filas.map(f => f.id));
   }
 
@@ -83,7 +84,7 @@ class EquipoRepository {
   async supervisores(equipoId = null) {
     return db.query(
       `SELECT s.equipo_id, u.id, u.nombre, u.email, ro.nombre AS rol, u.activo, (${PUEDE_SUPERVISAR}) AS con_permiso,
-         (${conPermiso('u.rol_id', 'incidencias.ver')} AND ${conPermiso('u.rol_id', 'incidencias.verificar')}) AS puede_verificar
+         (${conPermiso('u', 'incidencias.ver')} AND ${conPermiso('u', 'incidencias.verificar')}) AS puede_verificar
        FROM incidencia_equipo_supervisores s JOIN usuarios u ON u.id = s.usuario_id JOIN roles ro ON ro.id = u.rol_id
        ${equipoId ? 'WHERE s.equipo_id = ?' : ''} ORDER BY u.nombre`, equipoId ? [equipoId] : [], 'incidencias_equipos:supervisores');
   }
@@ -162,7 +163,7 @@ class EquipoRepository {
     const donde = ['u.activo = 1'];
     const params = [equipoId, equipoId];
     if (esSupervisor) donde.push(PUEDE_SUPERVISAR);
-    else donde.push(conPermiso('u.rol_id', 'incidencias.ver'));
+    else donde.push(conPermiso('u', 'incidencias.ver'));
     if (q) { donde.push('(u.nombre LIKE ? OR u.email LIKE ?)'); const like = `%${String(q).replace(/[\\%_]/g, m => `\\${m}`)}%`; params.push(like, like); }
     if (tiendaId) { donde.push('a.tienda_id = ?'); params.push(tiendaId); }
     if (sinEquipo) donde.push(`NOT EXISTS (SELECT 1 FROM incidencia_equipo_${esSupervisor ? 'supervisores' : 'miembros'} z WHERE z.usuario_id = u.id)`);

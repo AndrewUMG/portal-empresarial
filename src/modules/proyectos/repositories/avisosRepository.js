@@ -2,6 +2,7 @@
 // Avisos de Proyectos: la matriz que cambió el administrador, quiénes reciben cada aviso y lo que vigila `proyectosWatcher`.
 // Todo el SQL vive aquí.
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 
 const FINALES = ['vendida', 'perdida', 'descartada'];
 
@@ -45,7 +46,7 @@ class AvisosRepository {
   // Gerencia: quien tiene el permiso de ver todo. (Quién aprueba y quién da el visto bueno se asigna por persona: aprobadorService.)
   async gerentes() {
     const filas = await db.query(
-      `SELECT DISTINCT u.id FROM usuarios u JOIN rol_permisos rp ON rp.rol_id = u.rol_id JOIN permisos p ON p.id = rp.permiso_id
+      `SELECT DISTINCT u.id FROM usuarios u JOIN permisos p ON ${concedido('u', 'p.id')}
        WHERE u.activo = 1 AND p.codigo = 'proyectos.ver_gerencia'`, [], 'proyectos_avisos:gerentes'
     );
     return filas.map(f => f.id);

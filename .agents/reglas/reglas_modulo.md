@@ -161,6 +161,8 @@ Una vez creado tu módulo en backend, debes conectarlo en los siguientes tres pu
    {
      id: 'inventario',
      nombre: 'Gestión de Inventario',
+     nombreCorto: 'Inventario',
+     resumen: 'Existencias y catálogo',
      descripcion: 'Control de stocks, alertas de existencias y catálogo de productos.',
      icono: 'cube-outline',
      path: '/modules/inventario',
@@ -168,6 +170,8 @@ Una vez creado tu módulo en backend, debes conectarlo en los siguientes tres pu
      color: '#8A4B3C'
    }
    ```
+   `nombreCorto` (una o dos palabras) y `resumen` (unas 5) son lo que se ve en el teléfono, donde el Dashboard muestra una cuadrícula o una lista que cada persona puede reordenar (`public/js/selectorModulos.js`; vista y orden quedan en el navegador, por usuario). Desde 600 px se usan `nombre` y `descripcion`.
+
    El color es desaturado, de saturación moderada y distinto al de los demás módulos (ver `reglas_disenoUI.md` §2.6).
 
 3. **Permisos en la base de datos**: los códigos `inventario.ver`, `inventario.crear`, etc. se agregan a `database/seed.sql` (instalaciones nuevas) y a un script idempotente `NN_tema.sql` en `database/migrations/` (bases que ya están en producción). Reglas en `reglas_archivosSQL.md`.
