@@ -7,6 +7,7 @@ import { resolverTiendaIds, valorVigente } from '/js/filtroCascada.js';
 import { listarUsuariosRaw, listarTiendas, listarRolesRaw, toggleActivoUsuario as apiToggleActivoUsuario, listarDominiosCorreo } from '../api/adminApi.js';
 import { renderDominiosCorreo } from './dominiosCorreo.js';
 import { abrirModalUsuario } from '../forms/usuarioForm.js';
+import { abrirModalAccesos } from '../forms/accesosForm.js';
 import { abrirModalSupervisionAsesor } from '../actions/supervisionAsesor.js';
 
 // Catálogos livianos para los filtros de tienda/rol — se cargan una sola vez
@@ -97,6 +98,8 @@ export function renderFilasUsuarios() {
   });
 
   const tbody = $('#usuarios-tbody');
+  // Otorgar accesos equivale a administrar roles.
+  const otorgaAccesos = state.user.rolId === ROL_ADMINISTRADOR || (state.user.permissions || []).includes('admin.roles.gestionar');
   if (!filas.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="tabla-vacia"><div class="buzon-vacio"><ion-icon name="people-outline"></ion-icon><p>No hay usuarios que coincidan con la búsqueda.</p></div></td></tr>`;
   } else {
@@ -104,7 +107,7 @@ export function renderFilasUsuarios() {
       <tr>
         <td data-label="Nombre">${escapeHtml(u.nombre)}</td>
         <td data-label="Correo">${escapeHtml(u.email)}</td>
-        <td data-label="Rol">${escapeHtml(u.rol_nombre)}${u.tienda_nombre ? `<div class="tabla-secundaria">${escapeHtml(u.tienda_nombre)}</div>` : ''}</td>
+        <td data-label="Rol">${escapeHtml(u.rol_nombre)}${u.accesos_adicionales ? ` <span class="accesos-marca" title="Permisos sumados a los de su rol">+${u.accesos_adicionales} ${u.accesos_adicionales === 1 ? 'acceso' : 'accesos'}</span>` : ''}${u.tienda_nombre ? `<div class="tabla-secundaria">${escapeHtml(u.tienda_nombre)}</div>` : ''}</td>
         <td data-label="Países">${u.paises_asignados ? escapeHtml(u.paises_asignados) : '-'}</td>
         <td data-label="Estado"><span class="badge ${u.activo ? 'badge-activo' : 'badge-inactivo'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
         <td data-label="Acciones" class="acciones-cell" data-usuario-id="${u.id}"></td>
@@ -121,6 +124,16 @@ export function renderFilasUsuarios() {
       btnEditar.innerHTML = '<ion-icon name="create-outline"></ion-icon>';
       btnEditar.addEventListener('click', () => abrirModalUsuario(u));
       celda.appendChild(btnEditar);
+
+      if (otorgaAccesos) {
+        const btnAccesos = document.createElement('button');
+        btnAccesos.className = 'btn-icon';
+        btnAccesos.title = 'Accesos adicionales';
+        btnAccesos.setAttribute('aria-label', `Accesos adicionales de ${u.nombre}`);
+        btnAccesos.innerHTML = '<ion-icon name="key-outline"></ion-icon>';
+        btnAccesos.addEventListener('click', () => abrirModalAccesos(u, cargarUsuarios));
+        celda.appendChild(btnAccesos);
+      }
 
       if (Number(u.rol_id) === ROL_ASESOR) {
         const btnSupervision = document.createElement('button');

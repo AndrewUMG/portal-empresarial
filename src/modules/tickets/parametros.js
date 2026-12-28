@@ -10,6 +10,8 @@ const PARAMETROS = [
   { clave: 'porcentaje_por_vencer', defecto: 25, min: 5, max: 90, etiqueta: 'Avisar «por vencer» cuando falte (%)' },
   { clave: 'fotos_por_envio', defecto: 3, min: 1, max: 10, etiqueta: 'Archivos por envío' },
   { clave: 'reportes_por_usuario', defecto: 20, min: 1, max: 200, etiqueta: 'Reportes por persona en 24 horas' },
+  // Meses que se guardan los archivos de un ticket cerrado o anulado; 0 = siempre.
+  { clave: 'meses_retencion_archivos', defecto: 12, min: 0, max: 120, etiqueta: 'Conservar archivos (meses)' },
   // Avisos de la campana: 1 = se envía.
   { clave: 'aviso_nuevos', defecto: 1, min: 0, max: 1, etiqueta: 'Ticket nuevo' },
   { clave: 'aviso_sin_tomar', defecto: 1, min: 0, max: 1, etiqueta: 'Sin tomar a tiempo' },

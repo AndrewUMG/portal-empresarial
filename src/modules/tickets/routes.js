@@ -55,6 +55,7 @@ router.post('/config/sedes', c.guardarSede);
 router.post('/config/listas', c.guardarElemento);
 router.delete('/config/listas/:id', c.quitarElemento);
 router.post('/config/reglas', c.guardarReglas);
+router.get('/config/retencion', c.vistaPreviaRetencion);
 router.get('/', c.listar);
 router.post('/', limiteSubidas, archivos, c.crear);
 router.get('/:id', c.detalle);

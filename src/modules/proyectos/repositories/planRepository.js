@@ -2,6 +2,7 @@
 // Plan del año (`proy_plan_nichos`, de la migración de trabajo del asesor) y lo que la activación automática necesita saber de un mes.
 // En esta fase el plan es único para toda la región: solo se usan las filas con `pais_id` NULL. Todo el SQL vive aquí.
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 
 class PlanRepository {
   // Los meses planificados de un año, con los nombres para mostrar.
@@ -58,7 +59,7 @@ class PlanRepository {
   // Los administradores del módulo: quien tiene `proyectos.administrar`.
   async administradores() {
     const filas = await db.query(
-      `SELECT DISTINCT u.id, u.nombre FROM usuarios u JOIN rol_permisos rp ON rp.rol_id = u.rol_id JOIN permisos p ON p.id = rp.permiso_id
+      `SELECT DISTINCT u.id, u.nombre FROM usuarios u JOIN permisos p ON ${concedido('u', 'p.id')}
        WHERE u.activo = 1 AND p.codigo = 'proyectos.administrar' ORDER BY u.id`, [], 'proyectos_plan:administradores'
     );
     return filas;

@@ -15,6 +15,11 @@ import { boton, mostrarError } from './estados.js';
 const SITUACION = { programada: 'programada', hecha: 'hecha', no_hecha: 'no se hizo', cancelada: 'cancelada' };
 
 const aviso = (tipo, nombreIcono, texto, ...extra) => h('div', { class: `tkt-aviso tkt-aviso--${tipo}${extra.length ? ' tkt-aviso--accion' : ''}` }, icono(nombreIcono), h('span', { text: texto }), extra);
+const fechaCorta = (iso) => `${diaMes(iso)}/${iso.slice(0, 4)}`;
+// De un archivo eliminado por antigüedad queda constancia de qué era, quién lo subió y cuándo.
+const archivoEliminado = (a) => h('p', { class: 'tkt-archivo-eliminado' },
+  h('strong', { text: `${a.nombre || 'Archivo'} · subido por ${a.subido_por} el ${fechaCorta(a.creado_en)}` }),
+  h('span', { text: `Eliminado por antigüedad el ${fechaCorta(a.purgado_en)}. El registro se conserva.` }));
 const bloque = (titulo, ...hijos) => h('section', { class: 'tkt-card tkt-bloque' }, h('h2', { text: titulo }), hijos);
 
 export async function mostrarDetalle(cont, id) {
@@ -129,7 +134,7 @@ export async function mostrarDetalle(cont, id) {
       lista.push(aviso('exito', 'checkmark-circle-outline', `Resuelto: ${t.solucion || ''}${falta}${t.confirmar_antes ? ` Se cierra solo el ${diaMes(t.confirmar_antes)} si no ${mio ? 'respondes' : 'hay respuesta'}.` : ''}`));
     }
     if (t.estado === 'cerrado') {
-      lista.push(aviso('info', 'lock-closed-outline', `Cerrado el ${diaMes(t.cerrado_en)}.${mio && t.reabrir_hasta ? ` Puedes reabrirlo hasta el ${diaMes(t.reabrir_hasta)}.` : ''}`));
+      lista.push(aviso('info', 'lock-closed-outline', `Cerrado el ${diaMes(t.cerrado_en)}.${mio && t.reabrir_hasta ? ` Puedes reabrirlo hasta el ${diaMes(t.reabrir_hasta)}.` : ''}${t.firma_nombre ? ' La firma se conserva siempre.' : ''}`));
     }
     if (t.estado === 'anulado') {
       const motivo = [...datos.eventos].reverse().find(e => ['anulacion', 'duplicado', 'rechazo'].includes(e.tipo));
@@ -141,15 +146,19 @@ export async function mostrarDetalle(cont, id) {
   }
 
   function resumenTicket(t) {
-    const fotos = datos.archivos.filter(a => !/\.pdf$/i.test(a.url)).map((a, i, todas) => ({ url: a.url, titulo: `Foto ${i + 1} de ${todas.length}`, detalle: `${t.correlativo} · ${fechaHora(a.creado_en)}`, nombreArchivo: a.nombre }));
-    const otros = datos.archivos.filter(a => /\.pdf$/i.test(a.url));
+    const disponibles = datos.archivos.filter(a => !a.purgado_en);
+    const eliminados = datos.archivos.filter(a => a.purgado_en && a.etapa === 'reporte');
+    const fotos = disponibles.filter(a => !/\.pdf$/i.test(a.url)).map((a, i, todas) => ({ url: a.url, titulo: `Foto ${i + 1} de ${todas.length}`, detalle: `${t.correlativo} · ${fechaHora(a.creado_en)}`, nombreArchivo: a.nombre }));
+    const otros = disponibles.filter(a => /\.pdf$/i.test(a.url));
     return h('section', { class: 'tkt-card' },
       h('div', { class: 'tkt-fila-chips' }, chipEstado(t), chipPrioridad(t.prioridad), chipPlazo(t),
         t.afectados ? chip(`${t.afectados + 1} personas afectadas`) : null, t.anterior ? h('a', { class: 'tkt-chip tkt-chip--neutro', href: `#/ticket/${t.anterior.id}`, text: `Continúa ${t.anterior.correlativo}` }) : null),
       t.descripcion ? h('p', { class: 'tkt-descripcion', text: t.descripcion }) : null,
       t.necesita_para ? h('p', { class: 'tkt-tenue', text: `Se necesita: ${diaMes(t.necesita_para)}/${t.necesita_para.slice(0, 4)}` }) : null,
       fotos.length ? h('ul', { class: 'tkt-fotos-lista tkt-fotos-lista--solo-ver' }, fotos.map((f, i) => h('li', { class: 'tkt-foto' }, miniaturaAbrible(fotos, i)))) : null,
-      otros.length ? h('div', { class: 'tkt-fila-chips' }, otros.map(a => h('a', { class: 'tkt-chip tkt-chip--neutro', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icono('document-outline'), a.nombre))) : null);
+      otros.length ? h('div', { class: 'tkt-fila-chips' }, otros.map(a => h('a', { class: 'tkt-chip tkt-chip--neutro', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icono('document-outline'), a.nombre))) : null,
+      eliminados.map(archivoEliminado),
+      t.archivos_hasta ? h('p', { class: 'tkt-tenue', text: `Archivos disponibles hasta el ${fechaCorta(t.archivos_hasta)}. Descárgalos antes si los necesitas.` }) : null);
   }
 
   function redactar(t, esIT) {
@@ -200,7 +209,8 @@ export async function mostrarDetalle(cont, id) {
         h('div', {},
           h('strong', { text: `${e.usuario || 'Sistema'}${e.interno ? ' · nota interna' : ''}` }),
           e.texto ? h('p', { text: e.texto }) : null,
-          (porEvento.get(e.id) || []).map(a => h('a', { class: 'tkt-chip tkt-chip--neutro', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icono('attach-outline'), a.nombre)))))),
+          (porEvento.get(e.id) || []).map(a => (a.purgado_en ? archivoEliminado(a)
+            : h('a', { class: 'tkt-chip tkt-chip--neutro', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icono('attach-outline'), a.nombre))))))),
       puede.has('comentar') ? redactar(t, esIT) : null);
   }
 

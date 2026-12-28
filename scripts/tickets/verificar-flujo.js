@@ -56,7 +56,8 @@ function reglasPuras() {
   prueba('Compra: sin plazo', reglas.plazos(cfg, '2026-12-10 09:00:00', { tipo: 'solicitud' }, null).venceResolver === null);
   const faltan = reglas.minutosAlDetener(cfg, '2026-12-10 09:00:00', '2026-12-10 11:00:00');
   prueba('Al poner en espera guarda lo que faltaba y al reanudar lo suma', faltan === 120 && reglas.reanudarPlazo(cfg, '2026-12-11 17:00:00', null, faltan) === '2026-12-12 09:00:00', faltan);
-  prueba('Prioridad según cuánto afecta', ['no_puedo_trabajar', 'a_medias', 'puede_esperar'].map(i => reglas.prioridadDeFalla(i, false)).join() === 'alta,media,baja' && reglas.prioridadDeFalla('no_puedo_trabajar', true) === 'urgente');
+  prueba('La prioridad sale de la categoría y del área', ['critica', 'normal', 'menor'].map(i => `${reglas.prioridadDeFalla(i, true)}/${reglas.prioridadDeFalla(i, false)}`).join() === 'alta/media,media/media,baja/baja');
+  prueba('Subir un nivel llega como máximo a urgente', reglas.subirNivel('media') === 'alta' && reglas.subirNivel('urgente') === 'urgente');
   prueba('No se programa visita en domingo ni fuera de horario', reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-13 09:00:00') && reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-11 19:00:00') && !reglas.errorDeVisita(cfg, '2026-12-10 09:00:00', '2026-12-11 10:00:00'));
 }
 
@@ -83,7 +84,11 @@ async function verificar() {
   const [{ id: remota }] = await db.query("SELECT id FROM ticket_sedes WHERE atencion = 'remota' ORDER BY id LIMIT 1", [], 'tp:remota');
   const [{ id: area }] = await db.query('SELECT id FROM ticket_areas WHERE sede_id = ? ORDER BY orden LIMIT 1', [edificio], 'tp:area');
   const cat = async (nombre) => (await db.query('SELECT id FROM ticket_categorias WHERE nombre = ?', [nombre], 'tp:cat'))[0].id;
+  const [{ id: areaRemota }] = await db.query('SELECT id FROM ticket_areas WHERE sede_id = ? ORDER BY orden LIMIT 1', [remota], 'tp:area_remota');
   const computadora = await cat('Computadora');
+  // Para que el reporte de ejemplo salga alta: categoría crítica en un área crítica.
+  await db.query("UPDATE ticket_categorias SET importancia = 'critica' WHERE id = ?", [computadora], 'tp:importancia');
+  await db.query('UPDATE ticket_areas SET critica = 1 WHERE id = ?', [area], 'tp:critica');
   const internet = await cat('Internet y red');
   const compra = await cat('Compra de equipo');
   const lista = async (tipo) => (await db.query('SELECT id FROM ticket_listas WHERE lista = ? ORDER BY orden LIMIT 1', [tipo], 'tp:lista'))[0].id;
@@ -116,7 +121,7 @@ async function verificar() {
   let n = 0;
   const reporte = (extra = {}) => ({
     categoriaId: computadora, sedeId: edificio, areaId: area, asunto: 'No enciende la computadora', descripcion: 'Desde la mañana no enciende.',
-    impacto: 'no_puedo_trabajar', telefono: '+502 55551234', idempotencyKey: `clave-${marca}-${++n}`, ...extra
+    telefono: '+502 55551234', idempotencyKey: `clave-${marca}-${++n}`, ...extra
   });
 
   console.log('\nReportar');
@@ -144,7 +149,7 @@ async function verificar() {
   prueba('Sin permiso de reportar: 403', r.status === 403, como_json(r));
   r = await rep('GET', '/formulario');
   prueba('El formulario recuerda sede y teléfono', r.datos.contacto.sede_id === edificio && r.datos.contacto.telefono === '+502 55551234' && r.datos.equipo.length === 0, como_json(r));
-  const peligro = await rep('POST', '', reporte({ asunto: '<img src=x onerror=alert(1)>', impacto: 'puede_esperar' }));
+  const peligro = await rep('POST', '', reporte({ asunto: '<img src=x onerror=alert(1)>', }));
   prueba('El texto se guarda tal cual (la pantalla lo escapa)', peligro.datos.ticket.asunto === '<img src=x onerror=alert(1)>', como_json(peligro));
 
   console.log('\nQuién ve qué');
@@ -227,7 +232,7 @@ async function verificar() {
   prueba('Pasados 7 días ya no se reabre', r.status === 409, como_json(r));
 
   console.log('\nCompras');
-  r = await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Monitor nuevo', impacto: undefined }));
+  r = await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Monitor nuevo', }));
   prueba('Una compra nace «Por aprobar», sin plazo', r.datos.ticket.estado === 'por_aprobar' && r.datos.ticket.vence_resolver === null && r.datos.ticket.prioridad === null, como_json(r));
   const C = r.datos.ticket.id;
   r = await t1('POST', `/${C}/tomar`);
@@ -238,7 +243,7 @@ async function verificar() {
   prueba('Gerencia ve la compra pendiente', r.status === 200 && r.datos.some(t => t.id === C), como_json(r));
   r = await jefe('POST', `/${C}/aprobar`, { comentario: 'Adelante' });
   prueba('Gerencia aprueba y pasa a IT', r.status === 200 && r.datos.ticket.estado === 'nuevo', como_json(r));
-  const C2 = (await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Silla gamer', impacto: undefined }))).datos.ticket.id;
+  const C2 = (await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Silla gamer', }))).datos.ticket.id;
   r = await jefe('POST', `/${C2}/rechazar`, {});
   prueba('Rechazar exige motivo', r.status === 400, como_json(r));
   r = await jefe('POST', `/${C2}/rechazar`, { motivo: 'No es de informática' });
@@ -299,7 +304,7 @@ async function verificar() {
   prueba('Se guardaron los avisos', ['ticket_nuevo', 'ticket_tomado', 'ticket_visita', 'ticket_resuelto', 'ticket_por_aprobar'].every(t => tipos.includes(t)), tipos.join(', '));
 
   console.log('\nSedes remotas, aviso general y ausencias');
-  r = await rep('POST', '', reporte({ sedeId: remota, areaId: undefined, anydesk: '123 456 789' }));
+  r = await rep('POST', '', reporte({ sedeId: remota, areaId: areaRemota, anydesk: '123 456 789' }));
   const REM = r.datos.ticket.id;
   await t1('POST', `/${REM}/tomar`);
   r = await t1('POST', `/${REM}/visita`, { fecha: lunes, hora: '09:00' });
@@ -327,8 +332,8 @@ async function verificar() {
   prueba('La ausencia se puede quitar', r.status === 200 && !r.datos.some(a => a.id === mia.id), como_json(r));
 
   console.log('\nLo que piden las pantallas');
-  r = await rep('GET', `/plazo?categoriaId=${computadora}&impacto=no_puedo_trabajar&varios=1`);
-  prueba('Anuncia prioridad y plazo antes de enviar', r.status === 200 && r.datos.prioridad === 'urgente' && r.datos.venceResolver, como_json(r));
+  r = await rep('GET', `/plazo?categoriaId=${computadora}`);
+  prueba('El plazo de una falla no se anuncia antes de enviar', r.status === 200 && !r.datos.venceResolver && !r.datos.prioridad, como_json(r));
   r = await rep('GET', `/plazo?categoriaId=${compra}`);
   prueba('…y que una compra va a aprobación', r.datos.requiereAprobacion === true, como_json(r));
   r = await t1('GET', `/disponibilidad?mes=${lunes.slice(0, 7)}`);
@@ -464,7 +469,7 @@ async function verificar() {
   prueba('Crea una sede con sus áreas, sin repetirlas', r.status === 200 && bodegaF5 && bodegaF5.areas.length === 2, como_json(r));
   r = await coord('POST', '/config/sedes', { id: bodegaF5.id, nombre: bodegaF5.nombre, atencion: 'remota', areas: ['Patio'], activo: false });
   const cambiadaF5 = r.datos.sedes?.find(s => s.id === bodegaF5.id);
-  prueba('Edita la sede: quita un área y la apaga', r.status === 200 && cambiadaF5.areas.join() === 'Patio' && !cambiadaF5.activo && cambiadaF5.atencion === 'remota', como_json(r));
+  prueba('Edita la sede: quita un área y la apaga', r.status === 200 && cambiadaF5.areas.map(a => a.nombre).join() === 'Patio' && !cambiadaF5.activo && cambiadaF5.atencion === 'remota', como_json(r));
 
   r = await coord('POST', '/config/listas', { lista: 'causa', texto: `Causa ${marca}` });
   const causaF5 = r.datos.listas?.causa.find(x => x.texto === `Causa ${marca}`);
@@ -494,7 +499,7 @@ async function verificar() {
     .map(x => ({ metodo: Object.keys(x.route.methods)[0].toUpperCase(), ruta: x.route.path }));
   // Abiertas a cualquiera con `tickets.ver`: cada una entrega solo lo propio o catálogos.
   const ABIERTAS = ['GET /formulario', 'GET /similares', 'GET /resumen', 'GET /plazo', 'GET /avisos', 'GET /', 'POST /'];
-  const propio = (await rep('POST', '', reporte({ categoriaId: compra, impacto: undefined, asunto: 'Compra privada' }))).datos.ticket.id;
+  const propio = (await rep('POST', '', reporte({ categoriaId: compra, asunto: 'Compra privada' }))).datos.ticket.id;
   const nadie = como(O, []);
   const fallan = { sinVer: [], ajeno: [], gestion: [] };
   for (const { metodo, ruta } of todas) {

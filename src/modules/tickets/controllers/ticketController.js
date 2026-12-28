@@ -62,6 +62,7 @@ module.exports = {
   guardarElemento: accion(200, req => configService.guardarElemento(req.user, comoObjeto(req.body))),
   quitarElemento: accion(200, req => configService.quitarElemento(req.user, req.params.id)),
   guardarReglas: accion(200, req => configService.guardarReglas(req.user, comoObjeto(req.body))),
+  vistaPreviaRetencion: accion(200, req => configService.vistaPreviaRetencion(req.user, req.query.meses)),
   orden: async (req, res) => {
     try {
       const { nombre, pdf } = await ticketService.orden(req.user, idObligatorio(req.params.id));

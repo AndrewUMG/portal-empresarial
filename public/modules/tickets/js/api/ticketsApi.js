@@ -79,6 +79,7 @@ export async function descargarReporte(formato, params) {
 
 export const config = () => pedir(`${BASE}/config`);
 export const guardarConfig = (parte, cuerpo) => pedir(`${BASE}/config/${parte}`, enJson('POST', cuerpo));
+export const vistaPreviaRetencion = (meses) => pedir(`${BASE}/config/retencion?meses=${encodeURIComponent(meses)}`);
 export const quitarConfig = (parte, id) => pedir(`${BASE}/config/${parte}/${id}`, { method: 'DELETE' });
 export const registrarAusencia = (cuerpo) => pedir(`${BASE}/ausencias`, enJson('POST', cuerpo));
 export const quitarAusencia = (id) => pedir(`${BASE}/ausencias/${id}`, { method: 'DELETE' });

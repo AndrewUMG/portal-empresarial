@@ -1,6 +1,7 @@
 // src/modules/pantallas/repositories/personaRepository.js
 // Pantallas asignadas y permiso de cumpleaños de cada usuario del portal.
 const db = require('../../../config/database');
+const { concedido } = require('../../../core/permissions/permisosUsuarioSql');
 const { PERMISOS } = require('../constantes');
 
 // Usuarios activos cuyo rol puede entrar al módulo.
@@ -8,8 +9,7 @@ const CON_ACCESO = `
   SELECT u.id, u.nombre, u.email, r.nombre AS rol, MAX(p.codigo = ?) AS puede_editar, MAX(p.codigo = ?) AS es_admin
   FROM usuarios u
   JOIN roles r ON r.id = u.rol_id
-  JOIN rol_permisos rp ON rp.rol_id = r.id
-  JOIN permisos p ON p.id = rp.permiso_id AND p.codigo IN (?, ?, ?)
+  JOIN permisos p ON ${concedido('u', 'p.id')} AND p.codigo IN (?, ?, ?)
   WHERE u.activo = 1 {filtro}
   GROUP BY u.id, u.nombre, u.email, r.nombre
   HAVING MAX(p.codigo = ?) = 1

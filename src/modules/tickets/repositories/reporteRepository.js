@@ -12,10 +12,11 @@ class ReporteRepository {
     return db.query(
       `SELECT t.id, t.correlativo, t.asunto, t.estado, t.prioridad, t.solicitante_nombre, t.tecnico_id, t.creado_en, t.tomado_en,
          t.resuelto_en, t.vence_resolver, t.reaperturas, t.calificacion, c.nombre AS categoria, c.requiere_aprobacion,
-         s.nombre AS sede, s.atencion, tec.nombre AS tecnico, l.texto AS causa
+         s.nombre AS sede, s.atencion, a.nombre AS area, tec.nombre AS tecnico, l.texto AS causa, c.tipo, t.prioridad_inicial
        FROM tickets t
        JOIN ticket_categorias c ON c.id = t.categoria_id
        JOIN ticket_sedes s ON s.id = t.sede_id
+       LEFT JOIN ticket_areas a ON a.id = t.area_id
        LEFT JOIN usuarios tec ON tec.id = t.tecnico_id
        LEFT JOIN ticket_listas l ON l.id = t.causa_id
        WHERE ${donde.join(' AND ')} ORDER BY t.id LIMIT ?`, [...params, limite], 'tickets_reporte:tickets');

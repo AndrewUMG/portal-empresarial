@@ -16,6 +16,26 @@ const MAX_FILAS = 5000;
 const promedio = (lista) => (lista.length ? Math.round(lista.reduce((a, b) => a + b, 0) / lista.length) : null);
 const porciento = (parte, total) => (total ? Math.round(parte * 100 / total) : null);
 
+const NIVEL = { baja: 0, media: 1, alta: 2, urgente: 3 };
+
+// Cuántas fallas salieron altas o urgentes en cada área y cuántas de ellas bajó IT.
+function corregidas(filas) {
+  const grupos = new Map();
+  for (const f of filas) {
+    if (f.tipo !== 'falla' || !f.prioridad_inicial) continue;
+    const nombre = [f.area, f.sede].filter(Boolean).join(' · ');
+    const g = grupos.get(nombre) || { nombre, fallas: 0, altas: 0, bajadas: 0 };
+    g.fallas++;
+    if (NIVEL[f.prioridad_inicial] >= NIVEL.alta) {
+      g.altas++;
+      if (NIVEL[f.prioridad] < NIVEL[f.prioridad_inicial]) g.bajadas++;
+    }
+    grupos.set(nombre, g);
+  }
+  return [...grupos.values()].map(g => ({ ...g, porciento: porciento(g.bajadas, g.altas) }))
+    .sort((a, b) => b.bajadas - a.bajadas || b.altas - a.altas || a.nombre.localeCompare(b.nombre));
+}
+
 // Agrupa y ordena de más a menos; con `tope`, lo que sobra se junta en «Otras».
 function contar(filas, nombreDe, tope) {
   const grupos = new Map();
@@ -118,6 +138,7 @@ class ReporteService {
       porCategoria: contar(filas, t => t.categoria, 5),
       causas: contar(resueltos, t => t.causa),
       tecnicos,
+      prioridades: corregidas(filas),
       vencidos: filas.filter(t => t.atraso !== null).sort((a, b) => b.atraso - a.atraso)
         .map(t => ({ id: t.id, correlativo: t.correlativo, asunto: t.asunto, sede: t.sede, tecnico: t.tecnico, atraso: t.atraso })),
       abiertos: contar(filas.filter(t => ABIERTOS.includes(t.estado)), t => NOMBRE_ESTADO[t.estado]),

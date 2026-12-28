@@ -65,6 +65,18 @@ function porTecnico(tecnicos) {
   ];
 }
 
+function corregidas(areas) {
+  if (!areas.length) return null;
+  const columnas = [['Área', a => a.nombre], ['Fallas', a => a.fallas], ['Salieron altas', a => a.altas], ['IT las bajó', a => a.bajadas], ['% bajadas', a => pct(a.porciento)]];
+  return h('section', {}, h('h2', { class: 'tkt-rep-subtitulo', text: 'Prioridades corregidas por área' }),
+    h('div', { class: 'tkt-tabla-contenedor', role: 'region', 'aria-label': 'Prioridades corregidas por área', tabindex: '0' }, h('table', { class: 'tkt-tabla' },
+      h('thead', {}, h('tr', {}, columnas.map(c => h('th', { scope: 'col', text: c[0] })))),
+      h('tbody', {}, areas.map(a => h('tr', {}, columnas.map(c => h('td', {}, String(c[1](a))))))))),
+    h('ul', { class: 'tkt-tarjetas', 'aria-label': 'Prioridades corregidas por área' }, areas.map(a => h('li', { class: 'tkt-tarjeta' },
+      doble(a.nombre, `${a.fallas} fallas · ${a.altas} salieron altas`),
+      h('span', { class: 'tkt-tenue', text: `IT bajó ${a.bajadas} (${pct(a.porciento)})` })))));
+}
+
 export async function mostrarReporte(cont) {
   const zona = h('div', {});
   const subtitulo = h('p', {});
@@ -140,7 +152,8 @@ export async function mostrarReporte(cont) {
         ['Tiempo para tomarlo', duracion(c.min_tomar), 'en horas hábiles'], ['Tiempo para resolver', duracion(c.min_resolver), 'sin contar esperas'], ['Reabiertos', c.reabiertos]
       ].map(kpi)),
       h('div', { class: 'tkt-rep-graficas' }, barras('Por sede', datos.porSede), barras('Por categoría', datos.porCategoria), barras('Causas', datos.causas)),
-      porTecnico(datos.tecnicos));
+      porTecnico(datos.tecnicos),
+      corregidas(datos.prioridades));
   }
 
   async function cargar() {
