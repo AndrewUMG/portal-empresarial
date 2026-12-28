@@ -3,7 +3,8 @@
 export const state = {
   user: null,
   tab: 'usuarios',
-  usuarios: [], usuariosResumen: { total: 0, activos: 0, inactivos: 0, rolesEnUso: 0 }, busquedaUsuarios: '',
+  usuarios: [], usuariosResumen: { total: 0, activos: 0, inactivos: 0, rolesEnUso: 0 }, soloBloqueadas: false,
+  busquedaUsuarios: '',
   filtroTiendaUsuarios: '', filtroRolUsuarios: '',
   roles: [],
   tiendas: [], filtroTiendaTiendas: '',

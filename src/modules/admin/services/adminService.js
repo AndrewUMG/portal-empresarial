@@ -144,6 +144,17 @@ class AdminService {
     return usuarioAdminRepository.obtenerPorId(id);
   }
 
+  // Quita el bloqueo por contraseñas incorrectas; no activa una cuenta desactivada ni cambia su clave.
+  async desbloquearUsuario(id, actorId) {
+    const usuario = await usuarioAdminRepository.obtenerPorId(id);
+    if (!usuario) throw new Error('Usuario no encontrado.');
+    if (Number(usuario.rol_id) === ROL_ADMINISTRADOR) {
+      throw new Error('El usuario Administrador no se puede modificar desde este panel.');
+    }
+    await usuarioAdminRepository.desbloquear(id);
+    console.log(`[Admin] El usuario ${actorId} desbloqueó la cuenta ${id}.`);
+  }
+
   async establecerActivoUsuario(id, activo, usuarioActualId) {
     const usuario = await usuarioAdminRepository.obtenerPorId(id);
     // El rol Administrador tampoco se puede desactivar desde este panel.

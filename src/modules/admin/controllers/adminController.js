@@ -67,6 +67,15 @@ class AdminController {
     }
   }
 
+  async desbloquearUsuario(req, res) {
+    try {
+      await adminService.desbloquearUsuario(idObligatorio(req.params.id), req.user.id);
+      return res.json({ ok: true });
+    } catch (error) {
+      return responderError(res, error);
+    }
+  }
+
   async establecerActivoUsuario(req, res) {
     try {
       await adminService.establecerActivoUsuario(idObligatorio(req.params.id), !!req.body.activo, req.user.id);
