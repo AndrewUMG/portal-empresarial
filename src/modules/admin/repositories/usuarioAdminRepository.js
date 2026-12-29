@@ -19,7 +19,8 @@ class UsuarioAdminRepository {
               COALESCE(a.telefono, sup.telefono) AS telefono,
               ${CON_PERMISO_SUPERVISAR_USUARIO('u')} AS es_supervisor,
               (SELECT COUNT(*) FROM usuario_permisos upa WHERE upa.usuario_id = u.id
-                AND upa.permiso_id NOT IN (SELECT permiso_id FROM rol_permisos WHERE rol_id = u.rol_id)) AS accesos_adicionales
+                AND upa.permiso_id NOT IN (SELECT permiso_id FROM rol_permisos WHERE rol_id = u.rol_id)) AS accesos_adicionales,
+              COALESCE(u.bloqueado_hasta > NOW(), 0) AS bloqueado
        FROM usuarios u
        JOIN roles r ON r.id = u.rol_id
        LEFT JOIN asesores a ON a.usuario_id = u.id
@@ -74,7 +75,16 @@ class UsuarioAdminRepository {
   }
 
   async actualizarPassword(id, passwordHash) {
-    return db.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [passwordHash, id], 'usuario_admin:update_password');
+    // Una clave nueva quita el bloqueo por intentos: si no, la persona seguiría sin poder entrar.
+    return db.query(
+      'UPDATE usuarios SET password_hash = ?, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?',
+      [passwordHash, id],
+      'usuario_admin:update_password'
+    );
+  }
+
+  async desbloquear(id) {
+    return db.query('UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [id], 'usuario_admin:desbloquear');
   }
 
   async establecerActivo(id, activo) {

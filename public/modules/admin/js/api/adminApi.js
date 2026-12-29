@@ -31,6 +31,10 @@ export async function listarUsuariosRaw() {
   return { res, data };
 }
 
+export function desbloquearUsuario(usuarioId) {
+  return enviarConBody(`/api/admin/usuarios/${usuarioId}/desbloquear`, 'PATCH', {});
+}
+
 export function toggleActivoUsuario(usuarioId, activo) {
   return enviarConBody(`/api/admin/usuarios/${usuarioId}/activo`, 'PATCH', { activo });
 }
